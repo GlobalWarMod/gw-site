@@ -6,16 +6,19 @@ import Icon from '../components/Icon.astro';
 import { getLauncher, getMedia, getModReleases } from '../lib/data';
 import { sortReleases } from '../lib/versions';
 import { COMMUNITY, LAUNCHER_RELEASES } from '../../site.config.mjs';
-import { formatSize, href, osName as osLabel, t, type Lang } from '../i18n';
+import { formatSize, href, osName as osLabel, t, tOpt, type Lang } from '../i18n';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const [launcher, releases, media] = await Promise.all([getLauncher(), getModReleases(), getMedia(lang)]);
 const bg = await getImage({ src: art, format: 'webp', width: 1400 });
 const osName = (p: string) => osLabel(lang, p);
-const osIcon = (p: string) => (p === 'linux' ? 'terminal' : p === 'windows' || p === 'macos' ? 'monitor' : 'box');
+const osIcon = (p: string) => (p === 'linux' ? 'terminal' : p === 'macos' ? 'laptop' : p === 'windows' ? 'monitor' : 'box');
+const archLabel = (p: string) => t(lang, 'dl.arch', { os: osName(p), arch: tOpt(lang, `arch.${p}`, '') }).trim();
 const win = launcher.assets.find((a) => a.platform === 'windows');
 const main = win ?? launcher.assets[0];
+const osList = [...new Set(launcher.assets.map((a) => osName(a.platform)))];
+const osText = osList.length > 1 ? `${osList.slice(0, -1).join(', ')}${t(lang, 'dl.or')}${osList.at(-1)}` : osList[0] ?? '';
 const releasesPage = LAUNCHER_RELEASES;
 const versions = sortReleases(releases);
 ---
@@ -31,16 +34,16 @@ const versions = sortReleases(releases);
 			</div>
 			<div class="side" data-dl>
 				{main && (
-					<a class="btn primary lg" href={main.url} data-dl-main>
+					<a class="btn primary lg" href={main.url} download data-dl-main>
 						<Icon name="download" /><span data-dl-label>{t(lang, 'dl.for', { os: osName(main.platform) })}</span>
 					</a>
 				)}
 				{launcher.assets.map((a) => (
-					<div class="plat" data-platform={a.platform} data-url={a.url} data-label={t(lang, 'dl.for', { os: osName(a.platform) })}>
+					<a class="plat" href={a.url} download data-platform={a.platform} data-label={t(lang, 'dl.for', { os: osName(a.platform) })}>
 						<Icon name={osIcon(a.platform)} />
-						<div><b>{t(lang, 'dl.arch', { os: osName(a.platform) })}</b><small>{a.name} · {formatSize(lang, a.size)}</small></div>
-						<a class="sp sec-link" href={a.url}><Icon name="download" /></a>
-					</div>
+						<div><b>{archLabel(a.platform)}</b><small>{a.name} · {formatSize(lang, a.size)}</small></div>
+						<span class="sp"><Icon name="download" /></span>
+					</a>
 				))}
 				<a class="sec-link" href={releasesPage} rel="noopener">{t(lang, 'dl.allReleases')}<Icon name="ext" /></a>
 			</div>
@@ -50,7 +53,7 @@ const versions = sortReleases(releases);
 	<section class="section" style="padding-top:8px">
 		<div class="sec-head"><h2 class="caption">{t(lang, 'dl.start')}</h2></div>
 		<div class="steps">
-			<div class="step chamfer"><div class="n">01</div><h3>{t(lang, 'dl.s1.t')}</h3><p>{t(lang, 'dl.s1.d')}</p></div>
+			<div class="step chamfer"><div class="n">01</div><h3>{t(lang, 'dl.s1.t')}</h3><p>{t(lang, 'dl.s1.d', { os: osText })}</p></div>
 			<div class="step chamfer"><div class="n">02</div><h3>{t(lang, 'dl.s2.t')}</h3><p>{t(lang, 'dl.s2.d')}</p></div>
 			<div class="step chamfer"><div class="n">03</div><h3>{t(lang, 'dl.s3.t')}</h3><p>{t(lang, 'dl.s3.d')}</p></div>
 		</div>
@@ -86,12 +89,14 @@ const versions = sortReleases(releases);
 </SitePage>
 
 <script>
-	// the main button follows the visitor's OS (Linux visitors get the Linux build); Windows is the default
-	const isLinux = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
-	const plat = document.querySelector<HTMLElement>(`[data-dl] .plat[data-platform="${isLinux ? 'linux' : 'windows'}"]`);
+	// the main button follows the visitor's OS (Linux and macOS visitors get their build when the index has one);
+	// Windows is the default. iPad reports a Mac user agent too: touch devices are not taken for macOS.
+	const ua = navigator.userAgent;
+	const os = /Android/i.test(ua) ? '' : /Linux/i.test(ua) ? 'linux' : /Macintosh|Mac OS X/i.test(ua) && navigator.maxTouchPoints < 2 ? 'macos' : 'windows';
+	const plat = os ? document.querySelector<HTMLAnchorElement>(`[data-dl] .plat[data-platform="${os}"]`) : null;
 	const btn = document.querySelector<HTMLAnchorElement>('[data-dl-main]');
 	if (plat && btn) {
-		btn.href = plat.dataset.url ?? btn.href;
+		btn.href = plat.href;
 		const label = btn.querySelector('[data-dl-label]');
 		if (label) label.textContent = plat.dataset.label ?? label.textContent;
 	}

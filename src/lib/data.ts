@@ -5,7 +5,7 @@
 // repo at the pushed commit instead of the branch: raw.githubusercontent caches a branch for ~5 minutes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { RELEASES_RAW, ADDONS_INDEX } from '../../site.config.mjs';
+import { RELEASES_RAW, ADDONS_INDEX, LAUNCHER_RELEASES } from '../../site.config.mjs';
 import type { Lang } from '../i18n';
 
 type Localized = Record<string, string>;
@@ -95,10 +95,17 @@ interface ReleasesIndex {
 	releases?: { name: string; total_size?: number; total_files_count?: number }[];
 }
 
+/** Launcher builds of the release index. The platforms come from the index (a platform without a build there is not
+ *  shown, e.g. macOS until its first release); the links point to the latest GitHub release
+ *  (`releases/latest/download/<name>`), so a page built before a new release still downloads the newest build. */
 export async function getLauncher() {
 	const idx = await loadJson<ReleasesIndex>(RELEASES_RAW + 'index.json', 'releases-index.json');
-	const order = (p: string) => (p === 'windows' ? 0 : p === 'linux' ? 1 : 2);
-	const assets = (idx.launcher?.assets ?? []).filter((a) => /^https:\/\//.test(a.url)).sort((a, b) => order(a.platform) - order(b.platform));
+	const ORDER = ['windows', 'linux', 'macos'];
+	const order = (p: string) => (ORDER.includes(p) ? ORDER.indexOf(p) : ORDER.length);
+	const assets = (idx.launcher?.assets ?? [])
+		.filter((a) => a.name && safeName(a.name) && !a.name.includes('/') && a.platform)
+		.map((a) => ({ ...a, url: `${LAUNCHER_RELEASES}/latest/download/${encodeURIComponent(a.name)}` }))
+		.sort((a, b) => order(a.platform) - order(b.platform));
 	return { version: idx.launcher?.version ?? '', assets };
 }
 
