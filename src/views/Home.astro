@@ -6,6 +6,7 @@ import Icon from '../components/Icon.astro';
 import NewsCard from '../components/NewsCard.astro';
 import AddonCard from '../components/AddonCard.astro';
 import SearchButton from '../components/SearchButton.astro';
+import Gallery from '../components/Gallery.astro';
 import { getAddons, getLauncher, getMedia, getModReleases, getNews } from '../lib/data';
 import { latestStable } from '../lib/versions';
 import { wikiStats } from '../lib/wiki';
@@ -19,7 +20,7 @@ const [media, launcher, releases, news, addons, wiki] = await Promise.all([
 ]);
 const dev = media.get('Global War Dev');
 const tagline = dev?.tagline ?? '';
-const shots = dev?.screenshots.slice(0, 5) ?? [];
+const shots = dev?.screenshots ?? [];
 const stable = latestStable(releases);
 const platforms = [...new Set(launcher.assets.map((a) => a.platform))].map((p) => osName(lang, p));
 const hero = await getImage({ src: heroArt, format: 'webp', width: 1920 });
@@ -65,7 +66,7 @@ const features = [
 	{shots.length > 0 && (
 		<section class="section">
 			<div class="sec-head"><h2 class="caption">{t(lang, 'home.shots')}</h2></div>
-			<div class="shots">{shots.map((s) => <a href={s} target="_blank" rel="noopener" style={`background-image:url('${s}')`} aria-label={t(lang, 'home.shots')}></a>)}</div>
+			<Gallery shots={shots} lang={lang} label={t(lang, 'home.shots')} />
 		</section>
 	)}
 

@@ -1,6 +1,7 @@
 ---
 import SitePage from '../components/SitePage.astro';
 import Icon from '../components/Icon.astro';
+import Gallery from '../components/Gallery.astro';
 import { type Addon } from '../lib/data';
 import { renderMarkdown, stripTitle } from '../lib/md';
 import { formatDate, formatSize, href, t, tOpt, type Lang } from '../i18n';
@@ -49,8 +50,8 @@ const issues = a.source ? `${a.source}/issues` : null;
 		<div class="two-col" style="margin:28px 0 40px">
 			<div>
 				{desc && <div class="prose" set:html={desc} />}
-				{a.screenshots.length > 1 && (
-					<div class="gallery">{a.screenshots.map((s) => <a href={s} target="_blank" rel="noopener" style={`background-image:url('${s}')`} aria-label={a.name}></a>)}</div>
+				{a.screenshots.length > 0 && (
+					<div class="addon-shots"><Gallery shots={a.screenshots} lang={lang} label={a.name} /></div>
 				)}
 				{a.versions.length > 0 && (
 					<>

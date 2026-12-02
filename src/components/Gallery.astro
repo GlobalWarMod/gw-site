@@ -1,0 +1,286 @@
+---
+// Screenshots: a slider (‹ ›, thumbnails, swipe, ←/→) and a full-screen viewer with zoom and pan - the same behaviour
+// as the launcher (launcher-new/src/ui/ZoomPan.svelte, Components/Addons/Page/Gallery.svelte): the wheel zooms around
+// the cursor, the held left button drags the zoomed image, a double click toggles 1x / 2.5x, pinch on touch screens,
+// − / + buttons, Esc closes. Several galleries on one page work independently.
+import Icon from './Icon.astro';
+import { t, type Lang } from '../i18n';
+
+interface Props { shots: string[]; lang: Lang; label: string }
+const { shots, lang, label } = Astro.props;
+const total = shots.length;
+---
+{total > 0 && (
+	<div class="gw-gallery" data-gallery data-total={total}>
+		<div class="gg-main" tabindex="0" aria-roledescription="carousel" aria-label={label}>
+			<div class="gg-track" data-track>
+				{shots.map((s, i) => (
+					<div class="gg-slide" role="group" aria-label={t(lang, 'gallery.count', { n: i + 1, total })}>
+						<img src={s} alt={`${label} ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable="false" />
+					</div>
+				))}
+			</div>
+			{total > 1 && (
+				<>
+					<button type="button" class="gg-nav gg-prev" data-prev aria-label={t(lang, 'gallery.prev')}><Icon name="back" size={18} /></button>
+					<button type="button" class="gg-nav gg-next" data-next aria-label={t(lang, 'gallery.next')}><Icon name="arrow" size={18} /></button>
+				</>
+			)}
+			<span class="gg-badge gg-open"><Icon name="zoom" size={13} />{t(lang, 'gallery.open')}</span>
+			<span class="gg-badge gg-count" data-count>1 / {total}</span>
+		</div>
+		{total > 1 && (
+			<div class="gg-thumbs">
+				{shots.map((s, i) => (
+					<button type="button" class:list={['gg-thumb', { on: i === 0 }]} data-thumb={i} aria-label={t(lang, 'gallery.count', { n: i + 1, total })}>
+						<img src={s} alt="" loading="lazy" decoding="async" draggable="false" />
+					</button>
+				))}
+			</div>
+		)}
+
+		<div class="gg-box" data-box hidden role="dialog" aria-modal="true" aria-label={label}>
+			<div class="gg-stage" data-stage>
+				<div class="gg-zp" data-zp title={t(lang, 'gallery.hint')}>
+					<div class="gg-zp-in" data-zp-in><img data-big alt="" draggable="false" /></div>
+				</div>
+			</div>
+			{total > 1 && (
+				<>
+					<button type="button" class="gg-nav gg-big gg-prev" data-prev aria-label={t(lang, 'gallery.prev')}><Icon name="back" size={22} /></button>
+					<button type="button" class="gg-nav gg-big gg-next" data-next aria-label={t(lang, 'gallery.next')}><Icon name="arrow" size={22} /></button>
+				</>
+			)}
+			<button type="button" class="gg-close" data-close aria-label={t(lang, 'gallery.close')}><Icon name="close" size={20} /></button>
+			<div class="gg-bar">
+				<button type="button" data-zoom-out aria-label={t(lang, 'gallery.zoomOut')}>−</button>
+				<span data-level>100%</span>
+				<button type="button" data-zoom-in aria-label={t(lang, 'gallery.zoomIn')}>+</button>
+				<span class="gg-sep"></span>
+				<span data-count>1 / {total}</span>
+				<span class="gg-hint">{t(lang, 'gallery.hint')}</span>
+			</div>
+		</div>
+	</div>
+)}
+
+<script>
+	const MAX = 8; // max zoom
+	const DBL_ZOOM = 2.5; // zoom of a double click
+	const STEP_ZOOM = 1.5; // zoom of the − / + buttons
+	const WHEEL_K = 0.0008; // scale *= exp(-deltaY * K): about x1.1 per mouse wheel notch
+	const EASE_MS = 70; // time constant of the zoom easing
+	const SWIPE = 0.15; // part of the frame width a swipe has to cover to change the slide
+
+	function initGallery(root: HTMLElement) {
+		const total = Number(root.dataset.total) || 0;
+		const shots = [...root.querySelectorAll<HTMLImageElement>('.gg-slide img')].map((i) => i.currentSrc || i.src);
+		const main = root.querySelector<HTMLElement>('.gg-main')!;
+		const track = root.querySelector<HTMLElement>('[data-track]')!;
+		const thumbs = [...root.querySelectorAll<HTMLButtonElement>('[data-thumb]')];
+		const box = root.querySelector<HTMLElement>('[data-box]')!;
+		const zp = box.querySelector<HTMLElement>('[data-zp]')!;
+		const zpIn = box.querySelector<HTMLElement>('[data-zp-in]')!;
+		const big = box.querySelector<HTMLImageElement>('[data-big]')!;
+		const level = box.querySelector<HTMLElement>('[data-level]')!;
+		document.body.appendChild(box); // out of the page layout: no clipping, above the header
+
+		let index = 0;
+
+		// ---------------------------------------------------------------- slider
+		function show(i: number) {
+			index = (i + total) % total;
+			track.style.transform = `translateX(${-index * 100}%)`;
+			for (const el of [...root.querySelectorAll('[data-count]'), ...box.querySelectorAll('[data-count]')]) el.textContent = `${index + 1} / ${total}`;
+			thumbs.forEach((b, k) => b.classList.toggle('on', k === index));
+			thumbs[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			if (!box.hidden) loadBig();
+		}
+		const step = (d: number) => show(index + d);
+
+		for (const b of [...root.querySelectorAll<HTMLElement>('[data-prev]'), ...box.querySelectorAll<HTMLElement>('[data-prev]')]) {
+			b.addEventListener('click', (e) => (e.stopPropagation(), step(-1)));
+			b.addEventListener('pointerdown', (e) => e.stopPropagation());
+		}
+		for (const b of [...root.querySelectorAll<HTMLElement>('[data-next]'), ...box.querySelectorAll<HTMLElement>('[data-next]')]) {
+			b.addEventListener('click', (e) => (e.stopPropagation(), step(1)));
+			b.addEventListener('pointerdown', (e) => e.stopPropagation());
+		}
+		thumbs.forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.thumb))));
+		main.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowLeft') (e.preventDefault(), step(-1));
+			else if (e.key === 'ArrowRight') (e.preventDefault(), step(1));
+			else if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), open());
+		});
+
+		// a click opens the viewer, a horizontal drag (mouse or finger) changes the slide
+		let sw: { id: number; x: number; y: number; moved: boolean } | null = null;
+		main.addEventListener('pointerdown', (e) => {
+			if (e.button !== 0) return;
+			sw = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+		});
+		main.addEventListener('pointermove', (e) => {
+			if (!sw || e.pointerId !== sw.id) return;
+			const dx = e.clientX - sw.x;
+			if (!sw.moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(e.clientY - sw.y)) {
+				sw.moved = true;
+				try { main.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+				track.style.transition = 'none';
+			}
+			if (sw.moved && total > 1) track.style.transform = `translateX(calc(${-index * 100}% + ${dx}px))`;
+		});
+		const endSwipe = (e: PointerEvent, cancel = false) => {
+			if (!sw || e.pointerId !== sw.id) return;
+			const dx = e.clientX - sw.x;
+			track.style.transition = '';
+			if (sw.moved) {
+				if (!cancel && total > 1 && Math.abs(dx) > main.clientWidth * SWIPE) step(dx < 0 ? 1 : -1);
+				else show(index);
+			} else if (!cancel) open();
+			sw = null;
+		};
+		main.addEventListener('pointerup', (e) => endSwipe(e));
+		main.addEventListener('pointercancel', (e) => endSwipe(e, true));
+		main.addEventListener('dragstart', (e) => e.preventDefault());
+
+		// ---------------------------------------------------------------- viewer: zoom and pan
+		let s = 1, x = 0, y = 0, target = 1, raf = 0, lastT = 0;
+		let anchor = { px: 0, py: 0, cx: 0, cy: 0 };
+
+		function apply() {
+			zpIn.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+			zp.classList.toggle('zoomed', s > 1);
+			level.textContent = `${Math.round(s * 100)}%`;
+		}
+		/** The pan kept so the scaled image still covers the whole frame (no empty gap). */
+		function clampPan(nx: number, ny: number, ns: number): [number, number] {
+			const w = zp.clientWidth, h = zp.clientHeight;
+			return [Math.min(0, Math.max(w - w * ns, nx)), Math.min(0, Math.max(h - h * ns, ny))];
+		}
+		function zoomAt(px: number, py: number, ns: number) {
+			ns = Math.min(MAX, Math.max(1, ns));
+			if (Math.abs(ns - 1) < 0.01) ns = 1;
+			anchor = { px, py, cx: (px - x) / s, cy: (py - y) / s };
+			target = ns;
+			if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); }
+		}
+		function tick(now: number) {
+			const k = 1 - Math.exp(-Math.max(0, now - lastT) / EASE_MS);
+			lastT = now;
+			s += (target - s) * k;
+			if (Math.abs(target - s) < 0.001) s = target;
+			[x, y] = clampPan(anchor.px - anchor.cx * s, anchor.py - anchor.cy * s, s);
+			apply();
+			raf = s === target ? 0 : requestAnimationFrame(tick);
+		}
+		function stopZoom() { cancelAnimationFrame(raf); raf = 0; target = s; }
+		function reset() { stopZoom(); s = target = 1; x = y = 0; apply(); }
+		const point = (cx: number, cy: number): [number, number] => {
+			const r = zp.getBoundingClientRect();
+			return [cx - r.left, cy - r.top];
+		};
+		const center = (): [number, number] => [zp.clientWidth / 2, zp.clientHeight / 2];
+
+		function loadBig() {
+			reset();
+			big.src = shots[index];
+			big.alt = (root.querySelectorAll<HTMLImageElement>('.gg-slide img')[index]?.alt) ?? '';
+		}
+
+		zp.addEventListener('wheel', (e) => {
+			e.preventDefault();
+			const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? zp.clientHeight : 1);
+			const [px, py] = point(e.clientX, e.clientY);
+			zoomAt(px, py, target * Math.exp(-dy * WHEEL_K)); // from the target: fast notches add up
+		}, { passive: false });
+		zp.addEventListener('dblclick', (e) => {
+			const [px, py] = point(e.clientX, e.clientY);
+			zoomAt(px, py, target > 1 ? 1 : DBL_ZOOM);
+		});
+		zp.addEventListener('dragstart', (e) => e.preventDefault());
+
+		// pointers: one pointer drags the zoomed image (or swipes the slides at 1x), two pointers pinch-zoom
+		const ptrs = new Map<number, { x: number; y: number }>();
+		let drag: { sx: number; sy: number; ox: number; oy: number; swipe: boolean } | null = null;
+		let pinch: { d: number; s0: number } | null = null;
+		const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+		const mid = () => { const [a, b] = [...ptrs.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2] as [number, number]; };
+
+		zp.addEventListener('pointerdown', (e) => {
+			if (e.pointerType === 'mouse' && e.button !== 0) return;
+			e.preventDefault();
+			try { zp.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+			ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+			stopZoom();
+			if (ptrs.size === 2) { drag = null; pinch = { d: dist(), s0: s }; return; }
+			drag = { sx: e.clientX, sy: e.clientY, ox: x, oy: y, swipe: s === 1 };
+			zp.classList.toggle('dragging', s > 1);
+		});
+		zp.addEventListener('pointermove', (e) => {
+			if (!ptrs.has(e.pointerId)) return;
+			ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+			if (pinch && ptrs.size === 2) {
+				const [mx, my] = mid();
+				const [px, py] = point(mx, my);
+				const ns = Math.min(MAX, Math.max(1, pinch.s0 * (dist() / pinch.d)));
+				const cx = (px - x) / s, cy = (py - y) / s;
+				s = target = ns;
+				[x, y] = clampPan(px - cx * s, py - cy * s, s);
+				apply();
+				return;
+			}
+			if (!drag || drag.swipe) return;
+			[x, y] = clampPan(drag.ox + e.clientX - drag.sx, drag.oy + e.clientY - drag.sy, s);
+			apply();
+		});
+		const up = (e: PointerEvent) => {
+			if (!ptrs.has(e.pointerId)) return;
+			ptrs.delete(e.pointerId);
+			if (pinch) { if (ptrs.size < 2) pinch = null; if (s < 1.01) reset(); return; }
+			if (drag?.swipe && total > 1 && e.type === 'pointerup') {
+				const dx = e.clientX - drag.sx;
+				if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - drag.sy)) step(dx < 0 ? 1 : -1);
+			}
+			drag = null;
+			zp.classList.remove('dragging');
+		};
+		zp.addEventListener('pointerup', up);
+		zp.addEventListener('pointercancel', up);
+
+		box.querySelector('[data-zoom-in]')!.addEventListener('click', () => zoomAt(...center(), target * STEP_ZOOM));
+		box.querySelector('[data-zoom-out]')!.addEventListener('click', () => zoomAt(...center(), target / STEP_ZOOM));
+
+		// ---------------------------------------------------------------- open / close
+		let lastFocus: Element | null = null;
+		function open() {
+			lastFocus = document.activeElement;
+			box.hidden = false;
+			document.documentElement.classList.add('gg-lock');
+			loadBig();
+			box.querySelector<HTMLElement>('[data-close]')!.focus({ preventScroll: true });
+		}
+		function close() {
+			box.hidden = true;
+			reset();
+			document.documentElement.classList.remove('gg-lock');
+			(lastFocus as HTMLElement | null)?.focus?.({ preventScroll: true });
+		}
+		box.querySelector('[data-close]')!.addEventListener('click', close);
+		// a click on the dark backdrop (not on the image or the controls) closes the viewer
+		box.addEventListener('click', (e) => { if (e.target === box || (e.target as HTMLElement).hasAttribute('data-stage')) close(); });
+		document.addEventListener('keydown', (e) => {
+			if (box.hidden) return;
+			if (e.key === 'Escape') close();
+			else if (e.key === 'ArrowLeft') step(-1);
+			else if (e.key === 'ArrowRight') step(1);
+			else if (e.key === '+' || e.key === '=') zoomAt(...center(), target * STEP_ZOOM);
+			else if (e.key === '-') zoomAt(...center(), target / STEP_ZOOM);
+			else if (e.key === '0') zoomAt(...center(), 1);
+			else return;
+			e.preventDefault();
+		});
+		window.addEventListener('resize', () => { [x, y] = clampPan(x, y, s); apply(); });
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-gallery]').forEach(initGallery);
+</script>
