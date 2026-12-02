@@ -1,0 +1,90 @@
+---
+// Column widths of the wiki (menu | text | "On this page") set with the mouse: three handles on the column borders,
+// drag to resize, double click to reset. The widths are kept in localStorage ('gw-cols') and applied in <head>
+// before the first paint (astro.config.mjs, `head`), so the page does not jump. Wide screens only (>= 72rem, the
+// three-column layout of Starlight); styles and the layout rules are in theme.css ("wiki columns").
+import { t, langOf } from '../i18n';
+const lang = langOf(Astro.locals.starlightRoute.locale);
+const hint = t(lang, 'cols.hint');
+---
+<div class="gw-col-handle" data-col="left" title={hint} role="separator" aria-orientation="vertical"></div>
+<div class="gw-col-handle" data-col="content" title={hint} role="separator" aria-orientation="vertical"></div>
+<div class="gw-col-handle" data-col="right" title={hint} role="separator" aria-orientation="vertical"></div>
+
+<script>
+	const KEY = 'gw-cols';
+	type Col = 'left' | 'content' | 'right';
+	const LIMITS: Record<Col, [number, number]> = { left: [200, 520], content: [420, 2400], right: [180, 560] };
+	const root = document.documentElement;
+
+	function saved(): Partial<Record<Col, number>> {
+		try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+	}
+	function store(v: Partial<Record<Col, number>>) {
+		try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ }
+	}
+	function set(col: Col, px: number | null) {
+		const v = saved();
+		if (px === null) { delete v[col]; root.style.removeProperty(`--gw-${col}`); }
+		else { v[col] = Math.round(px); root.style.setProperty(`--gw-${col}`, `${Math.round(px)}px`); }
+		store(v);
+	}
+
+	const handles = [...document.querySelectorAll<HTMLElement>('.gw-col-handle')];
+	// the header has backdrop-filter, which makes it the box of its fixed children: move the handles out of it
+	document.body.append(...handles);
+	const sidebar = document.querySelector<HTMLElement>('.sidebar-pane');
+	const toc = document.querySelector<HTMLElement>('.right-sidebar');
+	const wide = matchMedia('(min-width: 72rem)');
+
+	/** Puts the handles on the borders: menu | text, text | TOC, TOC | free space. */
+	function place() {
+		const on = root.hasAttribute('data-has-sidebar') && wide.matches && !!sidebar;
+		for (const h of handles) {
+			const col = h.dataset.col as Col;
+			let x: number | null = null;
+			if (on && col === 'left') x = sidebar!.getBoundingClientRect().right;
+			if (on && toc && col === 'content') x = toc.getBoundingClientRect().left;
+			if (on && toc && col === 'right') x = toc.getBoundingClientRect().right;
+			h.classList.toggle('ready', x !== null);
+			if (x !== null) h.style.left = `${x}px`;
+		}
+	}
+
+	for (const h of handles) {
+		const col = h.dataset.col as Col;
+		h.addEventListener('pointerdown', (e) => {
+			if (e.button !== 0) return;
+			e.preventDefault();
+			try { h.setPointerCapture(e.pointerId); } catch { /* synthetic event: the drag still works over the handle */ }
+			h.classList.add('on');
+			root.classList.add('gw-col-drag');
+			// the text width is measured from the left edge of the text column, the TOC width from the TOC's left edge
+			const pad = parseFloat(getComputedStyle(root).getPropertyValue('--sl-content-pad-x')) * parseFloat(getComputedStyle(root).fontSize) || 32;
+			const start = col === 'left' ? 0 : col === 'content' ? sidebar!.getBoundingClientRect().right + 2 * pad : toc!.getBoundingClientRect().left;
+			const move = (ev: PointerEvent) => {
+				let [lo, hi] = LIMITS[col];
+				// the text never pushes the TOC out of the window
+				if (col === 'content' && toc) hi = Math.min(hi, innerWidth - start - toc.getBoundingClientRect().width);
+				set(col, Math.min(hi, Math.max(lo, ev.clientX - start)));
+				place();
+			};
+			const up = () => {
+				h.classList.remove('on');
+				root.classList.remove('gw-col-drag');
+				h.removeEventListener('pointermove', move);
+				h.removeEventListener('pointerup', up);
+				h.removeEventListener('pointercancel', up);
+			};
+			h.addEventListener('pointermove', move);
+			h.addEventListener('pointerup', up);
+			h.addEventListener('pointercancel', up);
+		});
+		h.addEventListener('dblclick', () => { set(col, null); place(); });
+	}
+
+	place();
+	addEventListener('resize', place);
+	wide.addEventListener('change', place);
+	document.fonts?.ready.then(place);
+</script>

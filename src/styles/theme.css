@@ -183,6 +183,35 @@ starlight-toc a[aria-current='true'] { color: var(--c-amber-hi) !important; }
 .pagination-links a { border-radius: 0 !important; border-color: var(--c-line) !important; background: rgba(21, 24, 25, 0.9); }
 .pagination-links a:hover { border-color: var(--c-amber) !important; }
 
+/* ---------- wiki columns: menu | text | "On this page", widths set with the mouse (ColumnResize.astro) ----------
+   Starlight centres the text in the space between the side columns and pins the TOC to the window edge; here the
+   text starts right after the menu and the TOC follows the text, the spare room of a wide screen goes to the right.
+   --gw-left / --gw-content / --gw-right are px values the visitor set (localStorage), else the defaults below. */
+@media (min-width: 72rem) {
+	:root[data-has-sidebar] { --sl-sidebar-width: var(--gw-left, 18.75rem); --sl-content-pad-x: 2rem; }
+	:root[data-has-sidebar] .sl-container { margin-inline: 0; max-width: var(--gw-content, 64rem); }
+	:root[data-has-sidebar] .main-pane { width: min(100%, calc(var(--gw-content, 64rem) + 2 * var(--sl-content-pad-x))); }
+	:root[data-has-sidebar][data-has-toc] .main-pane {
+		width: min(calc(100% - var(--gw-right, 17rem)), calc(var(--gw-content, 64rem) + 2 * var(--sl-content-pad-x)));
+		flex: none;
+	}
+	:root[data-has-sidebar][data-has-toc] .right-sidebar-container { margin-inline-start: 0; width: var(--gw-right, 17rem); flex: none; }
+	/* the TOC is position: fixed with width 100% (of the window); it no longer sits at the window edge */
+	:root[data-has-sidebar][data-has-toc] .right-sidebar { width: var(--gw-right, 17rem); }
+	/* Starlight sizes the TOC content by the menu width (--sl-sidebar-width); here it follows the TOC column */
+	:root[data-has-sidebar][data-has-toc] .right-sidebar-panel .sl-container { width: auto; }
+}
+.gw-col-handle {
+	position: fixed; top: var(--sl-nav-height); bottom: 0; z-index: 20; width: 10px; margin-left: -5px;
+	cursor: col-resize; touch-action: none; display: none;
+}
+.gw-col-handle::after {
+	content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background 0.15s;
+}
+.gw-col-handle:hover::after, .gw-col-handle.on::after { background: var(--c-amber); }
+@media (min-width: 72rem) { .gw-col-handle.ready { display: block; } }
+html.gw-col-drag, html.gw-col-drag * { cursor: col-resize !important; user-select: none !important; }
+
 /* site pages: no title panel, wide container */
 main > .content-panel:has(> .sl-container:empty) { display: none; }
 :root:not([data-has-sidebar]) { --sl-content-width: 80rem; }

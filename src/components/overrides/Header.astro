@@ -7,6 +7,7 @@ import SiteTitle from 'virtual:starlight/components/SiteTitle';
 import { href, langOf, t, type Key } from '../../i18n';
 import { section } from '../../lib/route';
 import Icon from '../Icon.astro';
+import ColumnResize from '../ColumnResize.astro';
 
 const route = Astro.locals.starlightRoute;
 const lang = langOf(route.locale);
@@ -38,6 +39,7 @@ const items: [string, Key, string][] = [
 		<div class="sl-hidden md:sl-flex print:hidden gw-lang"><LanguageSelect /></div>
 	</div>
 </div>
+<ColumnResize />
 
 <style>
 	.gw-header {

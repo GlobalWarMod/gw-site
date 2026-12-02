@@ -28,6 +28,15 @@ export default defineConfig({
 			// wiki articles: the date of the last edit, old GitLab history included (src/lib/wikiDates.ts)
 			routeMiddleware: './src/routeData.ts',
 			disable404Route: true,
+			// column widths of the wiki set by the visitor (src/components/ColumnResize.astro), applied before the first
+			// paint so the page does not jump
+			head: [
+				{
+					tag: 'script',
+					content:
+						"try{var v=JSON.parse(localStorage.getItem('gw-cols')||'{}');['left','content','right'].forEach(function(k){if(typeof v[k]==='number')document.documentElement.style.setProperty('--gw-'+k,v[k]+'px')})}catch(e){}",
+				},
+			],
 			customCss: ['@fontsource/inter/400.css', '@fontsource/inter/500.css', '@fontsource/inter/600.css',
 				'@fontsource/inter/700.css', '@fontsource/oswald/400.css', '@fontsource/oswald/500.css',
 				'@fontsource/oswald/600.css', './src/styles/theme.css'],
