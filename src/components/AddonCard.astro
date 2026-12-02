@@ -1,0 +1,25 @@
+---
+import type { Addon } from '../lib/data';
+import { href, t, tOpt, type Lang } from '../i18n';
+import Icon from './Icon.astro';
+
+interface Props { addon: Addon; lang: Lang }
+const { addon: a, lang } = Astro.props;
+const cover = a.screenshots[0] ?? a.icon;
+const v = a.versions[0];
+const tagIcon = a.tags.includes('ui') ? 'layers' : a.tags.includes('quests') ? 'flag' : a.tags.includes('npc') ? 'users' : a.tags.includes('library') ? 'box' : 'puzzle';
+// the catalog filter searches the name, summary, id and the description text (markdown marks dropped)
+const descText = a.description.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_`>|~-]+/g, ' ').replace(/\s+/g, ' ').slice(0, 2000);
+const searchText = [a.name, a.summary, a.id, descText].join(' ').toLowerCase();
+---
+<a class="addon-card chamfer" href={href(lang, `addons/${a.id}/`)} data-type={a.type} data-tags={a.tags.join(' ')} data-search={searchText}>
+	{cover
+		? <div class="ph" style={`background-image:url('${cover}')`}><span class="chip">{tOpt(lang, `type.${a.type}`, a.type)}</span></div>
+		: <div class="ph cover-empty"><Icon name={tagIcon} /><span class="chip">{tOpt(lang, `type.${a.type}`, a.type)}</span></div>}
+	<div class="body">
+		<h3 title={a.name}>{a.name}</h3>
+		<p>{a.summary}</p>
+		<div class="tags">{a.tags.slice(0, 3).map((tag) => <span class="chip">{tOpt(lang, `tag.${tag}`, tag)}</span>)}</div>
+		<div class="stats"><span>{a.authors.join(', ')}</span>{v && <span class="value">v{v.v}</span>}</div>
+	</div>
+</a>

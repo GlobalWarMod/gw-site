@@ -1,0 +1,111 @@
+---
+import { getImage } from 'astro:assets';
+import heroArt from '../assets/art/hero_factions.jpg';
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import NewsCard from '../components/NewsCard.astro';
+import AddonCard from '../components/AddonCard.astro';
+import SearchButton from '../components/SearchButton.astro';
+import { getAddons, getLauncher, getMedia, getModReleases, getNews } from '../lib/data';
+import { latestStable } from '../lib/versions';
+import { wikiStats } from '../lib/wiki';
+import { articles, href, osName, t, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const [media, launcher, releases, news, addons, wiki] = await Promise.all([
+	getMedia(lang), getLauncher(), getModReleases(), getNews(lang), getAddons(lang), wikiStats(),
+]);
+const dev = media.get('Global War Dev');
+const tagline = dev?.tagline ?? '';
+const shots = dev?.screenshots.slice(0, 5) ?? [];
+const stable = latestStable(releases);
+const platforms = [...new Set(launcher.assets.map((a) => a.platform))].map((p) => osName(lang, p));
+const hero = await getImage({ src: heroArt, format: 'webp', width: 1920 });
+const features = [
+	['flag', 'home.f1.t', 'home.f1.d'], ['edit', 'home.f2.t', 'home.f2.d'], ['user', 'home.f3.t', 'home.f3.d'], ['cpu', 'home.f4.t', 'home.f4.d'],
+] as const;
+---
+<SitePage title={t(lang, 'home.title')} description={tagline} index={false}>
+	<section class="hero bleed">
+		<div class="hero-art" style={`--hero:url('${hero.src}')`}></div>
+		<div class="hero-in">
+			<div class="hero-kicker">{stable && <span class="chip amber">{stable}</span>}<span class="chip">{t(lang, 'home.kicker.engine')}</span></div>
+			<h1 class="hero-title">Global<br /><em>War</em></h1>
+			<p class="hero-tag">{tagline}</p>
+			<div class="hero-actions">
+				<a class="btn primary lg" href={href(lang, 'download/')}><Icon name="download" />{t(lang, 'home.download')}</a>
+				<a class="btn lg" href={href(lang, 'wiki/')}><Icon name="book" />{t(lang, 'home.openWiki')}</a>
+			</div>
+			<div class="hero-meta">
+				{stable && <div>{t(lang, 'home.meta.version')}<b>{stable}</b></div>}
+				{launcher.version && <div>{t(lang, 'home.meta.launcher')}<b>{launcher.version} · {platforms.join(' · ')}</b></div>}
+				<div>{t(lang, 'home.meta.addons')}<b>{addons.length}</b></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="sec-head"><h2 class="caption">{t(lang, 'home.about')}</h2></div>
+		<div class="features">
+			{features.map(([icon, title, text]) => (
+				<div class="feat chamfer"><div class="ic-box"><Icon name={icon} /></div><h3>{t(lang, title)}</h3><p>{t(lang, text)}</p></div>
+			))}
+		</div>
+	</section>
+
+	{news.length > 0 && (
+		<section class="section">
+			<div class="sec-head"><h2 class="caption">{t(lang, 'home.news')}</h2><a class="sec-link" href={href(lang, 'news/')}>{t(lang, 'home.allNews')}<Icon name="arrow" /></a></div>
+			<div class="news-grid">{news.slice(0, 3).map((n, i) => <NewsCard item={n} lang={lang} layout={i === 0 ? 'big' : 'card'} />)}</div>
+		</section>
+	)}
+
+	{shots.length > 0 && (
+		<section class="section">
+			<div class="sec-head"><h2 class="caption">{t(lang, 'home.shots')}</h2></div>
+			<div class="shots">{shots.map((s) => <a href={s} target="_blank" rel="noopener" style={`background-image:url('${s}')`} aria-label={t(lang, 'home.shots')}></a>)}</div>
+		</section>
+	)}
+
+	{addons.length > 0 && (
+		<section class="section">
+			<div class="sec-head"><h2 class="caption">{t(lang, 'home.addons')}</h2><a class="sec-link" href={href(lang, 'addons/')}>{t(lang, 'home.allAddons')} ({addons.length})<Icon name="arrow" /></a></div>
+			<div class="addons-grid">{addons.slice(0, 4).map((a) => <AddonCard addon={a} lang={lang} />)}</div>
+		</section>
+	)}
+
+	<section class="section">
+		<div class="wiki-teaser">
+			<div>
+				<h2>{t(lang, 'home.wiki.title')}</h2>
+				<p class="lead">{t(lang, 'home.wiki.lead')} {articles(lang, wiki.total)}.</p>
+				<SearchButton placeholder={t(lang, 'home.wiki.search')} />
+			</div>
+			<div class="wiki-sections">
+				{(['addons', 'plugins', 'features', 'develop'] as const).map((s) => (
+					<a class="wsec chamfer" href={href(lang, `wiki/${s}/`)}>
+						<div class="top"><h3>{t(lang, `sec.${s}`)}</h3><span class="cnt">{articles(lang, wiki.count[s])}</span></div>
+						<p>{t(lang, `wiki.sec.${s}`)}</p>
+					</a>
+				))}
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="dl-band chamfer">
+			<div class="inner">
+				<div>
+					<h2>{t(lang, 'home.play.title')}</h2>
+					<p>{t(lang, 'home.play.text')}</p>
+				</div>
+				<div class="dl-actions">
+					<a class="btn primary lg" href={href(lang, 'download/')}><Icon name="download" />{t(lang, 'home.download')}</a>
+					<a class="sec-link" href={href(lang, 'download/')}>{t(lang, 'home.play.other')}</a>
+				</div>
+			</div>
+		</div>
+	</section>
+</SitePage>

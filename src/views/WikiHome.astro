@@ -1,0 +1,71 @@
+---
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import SearchButton from '../components/SearchButton.astro';
+import { wikiStats, type Section } from '../lib/wiki';
+import { articles, formatDate, href, t, type Key, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const wiki = await wikiStats();
+
+const paths: [string, Key, Key, Parameters<typeof Icon>[0]['name']][] = [
+	['wiki/addons/recipes/', 'wiki.p1.t', 'wiki.p1.d', 'puzzle'],
+	['wiki/addons/howto/lua_gameplay/', 'wiki.p2.t', 'wiki.p2.d', 'flag'],
+	['wiki/plugins/quick_start/', 'wiki.p3.t', 'wiki.p3.d', 'cpu'],
+	['wiki/addons/howto/porting/', 'wiki.p4.t', 'wiki.p4.d', 'refresh'],
+];
+// sections: the icon and the most useful articles (ids of the docs collection)
+const sections: [Section, Parameters<typeof Icon>[0]['name'], string[]][] = [
+	['addons', 'puzzle', ['wiki/addons/layout', 'wiki/addons/lua_api', 'wiki/addons/patches', 'wiki/addons/publishing']],
+	['plugins', 'cpu', ['wiki/plugins/quick_start', 'wiki/plugins/api/entry_point', 'wiki/plugins/api/events_list', 'wiki/plugins/api/versioning']],
+	['features', 'layers', ['wiki/features/attachment_system', 'wiki/features/weapon_skins', 'wiki/features/pda_map_layers', 'wiki/features/render_light_optimization']],
+	['develop', 'terminal', ['wiki/develop/setup_env', 'wiki/develop/clonerepos', 'wiki/develop/logs_and_crashes', 'wiki/develop/download_integrity']],
+];
+---
+<SitePage title={t(lang, 'wiki.title')} description={t(lang, 'wiki.lead', { n: wiki.total })} index={false}>
+	<section class="wiki-hero">
+		<h1 class="page-title">{t(lang, 'wiki.title')}</h1>
+		<p class="page-lead">{t(lang, 'wiki.lead', { n: wiki.total })}</p>
+		{lang === 'en' && <p class="dim" style="margin:-12px 0 20px">{t(lang, 'wiki.notTranslated')}</p>}
+		<SearchButton placeholder={t(lang, 'wiki.search')} />
+	</section>
+
+	<section class="section" style="padding-top:16px">
+		<div class="sec-head"><h2 class="caption">{t(lang, 'wiki.start')}</h2></div>
+		<div class="wpaths">
+			{paths.map(([p, title, text, icon]) => (
+				<a class="wpath chamfer" href={href(lang, p)}><div class="ic-box"><Icon name={icon} /></div><b>{t(lang, title)}</b><span>{t(lang, text)}</span></a>
+			))}
+		</div>
+	</section>
+
+	<section class="section" style="padding-top:8px">
+		<div class="two-col">
+			<div class="wiki-cats">
+				{sections.map(([s, icon, ids]) => (
+					<div class="wcat chamfer">
+						<div class="top"><div class="ic-box"><Icon name={icon} /></div><h3>{t(lang, `sec.${s}`)}</h3><span class="value">{articles(lang, wiki.count[s])}</span></div>
+						<p>{t(lang, `wiki.sec.${s}`)}</p>
+						<ul class="link-list">
+							{ids.filter((id) => wiki.titles.has(id)).map((id) => <li><a href={href(lang, id + '/')}>{wiki.titles.get(id)}</a></li>)}
+						</ul>
+						<a class="all" href={href(lang, `wiki/${s}/`)}>{t(lang, 'wiki.allIn')}<Icon name="arrow" size={14} /></a>
+					</div>
+				))}
+			</div>
+			<aside>
+				<div class="side-box chamfer">
+					<h4>{t(lang, 'wiki.recent')}</h4>
+					<ul class="link-list">
+						{wiki.recent.map((r) => <li><a href={href(lang, r.id + '/')}>{r.title}<span class="dim">{formatDate(lang, r.date.toISOString().slice(0, 10))}</span></a></li>)}
+					</ul>
+				</div>
+				<div class="side-box chamfer">
+					<h4>{t(lang, 'foot.changelog')}</h4>
+					<a class="btn sm full" href={href(lang, 'wiki/addons/changelog/')}><Icon name="book" size={16} />{t(lang, 'foot.changelog')}</a>
+				</div>
+			</aside>
+		</div>
+	</section>
+</SitePage>

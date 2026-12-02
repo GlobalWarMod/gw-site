@@ -1,0 +1,8 @@
+---
+// Wiki articles get the Starlight title; the site pages (home, news, addons, download…) draw their own heading.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { isWikiArticle } from '../../lib/route';
+
+const show = isWikiArticle(Astro.locals.starlightRoute.id);
+---
+{show && <Default />}

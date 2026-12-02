@@ -1,0 +1,98 @@
+---
+import { getImage } from 'astro:assets';
+import art from '../assets/art/hero_bridge.jpg';
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import { getLauncher, getMedia, getModReleases } from '../lib/data';
+import { sortReleases } from '../lib/versions';
+import { COMMUNITY, LAUNCHER_RELEASES } from '../../site.config.mjs';
+import { formatSize, href, osName as osLabel, t, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const [launcher, releases, media] = await Promise.all([getLauncher(), getModReleases(), getMedia(lang)]);
+const bg = await getImage({ src: art, format: 'webp', width: 1400 });
+const osName = (p: string) => osLabel(lang, p);
+const osIcon = (p: string) => (p === 'linux' ? 'terminal' : p === 'windows' || p === 'macos' ? 'monitor' : 'box');
+const win = launcher.assets.find((a) => a.platform === 'windows');
+const main = win ?? launcher.assets[0];
+const releasesPage = LAUNCHER_RELEASES;
+const versions = sortReleases(releases);
+---
+<SitePage title={t(lang, 'dl.title')} description={t(lang, 'dl.lead')} index={false}>
+	<section class="section" style="padding-top:12px">
+		<div class="dl-main chamfer">
+			<div class="art" style={`--art:url('${bg.src}')`}>
+				<div class="in">
+					{launcher.version && <span class="chip amber" style="align-self:flex-start">{t(lang, 'dl.launcher', { v: launcher.version })}</span>}
+					<h1>{t(lang, 'dl.title')}</h1>
+					<p class="muted" style="margin:0;max-width:520px;font-size:16px">{t(lang, 'dl.lead')}</p>
+				</div>
+			</div>
+			<div class="side" data-dl>
+				{main && (
+					<a class="btn primary lg" href={main.url} data-dl-main>
+						<Icon name="download" /><span data-dl-label>{t(lang, 'dl.for', { os: osName(main.platform) })}</span>
+					</a>
+				)}
+				{launcher.assets.map((a) => (
+					<div class="plat" data-platform={a.platform} data-url={a.url} data-label={t(lang, 'dl.for', { os: osName(a.platform) })}>
+						<Icon name={osIcon(a.platform)} />
+						<div><b>{t(lang, 'dl.arch', { os: osName(a.platform) })}</b><small>{a.name} · {formatSize(lang, a.size)}</small></div>
+						<a class="sp sec-link" href={a.url}><Icon name="download" /></a>
+					</div>
+				))}
+				<a class="sec-link" href={releasesPage} rel="noopener">{t(lang, 'dl.allReleases')}<Icon name="ext" /></a>
+			</div>
+		</div>
+	</section>
+
+	<section class="section" style="padding-top:8px">
+		<div class="sec-head"><h2 class="caption">{t(lang, 'dl.start')}</h2></div>
+		<div class="steps">
+			<div class="step chamfer"><div class="n">01</div><h3>{t(lang, 'dl.s1.t')}</h3><p>{t(lang, 'dl.s1.d')}</p></div>
+			<div class="step chamfer"><div class="n">02</div><h3>{t(lang, 'dl.s2.t')}</h3><p>{t(lang, 'dl.s2.d')}</p></div>
+			<div class="step chamfer"><div class="n">03</div><h3>{t(lang, 'dl.s3.t')}</h3><p>{t(lang, 'dl.s3.d')}</p></div>
+		</div>
+	</section>
+
+	{versions.length > 0 && (
+		<section class="section" style="padding-top:8px">
+			<div class="sec-head"><h2 class="caption">{t(lang, 'dl.versions')}</h2></div>
+			<div class="versions-strip">
+				{versions.map((r) => {
+					const m = media.get(r.name);
+					return (
+						<div class="ver-card chamfer">
+							{m?.cover ? <div class="ph" style={`background-image:url('${m.cover}')`}></div> : <div class="ph cover-empty"><Icon name="layers" /></div>}
+							<div class="body"><b>{r.name}</b>{r.size > 0 && <small>{t(lang, 'dl.size', { size: formatSize(lang, r.size) })}</small>}</div>
+						</div>
+					);
+				})}
+			</div>
+		</section>
+	)}
+
+	<section class="section" style="padding-top:8px">
+		<div class="side-box chamfer" style="max-width:520px">
+			<h4>{t(lang, 'dl.help')}</h4>
+			<ul class="link-list">
+				<li><a href={href(lang, 'wiki/develop/logs_and_crashes/')}><Icon name="book" />{t(lang, 'dl.help.logs')}</a></li>
+				<li><a href={COMMUNITY.discord} rel="noopener"><Icon name="discord" />Discord</a></li>
+				<li><a href={COMMUNITY.telegram} rel="noopener"><Icon name="send" />Telegram</a></li>
+			</ul>
+		</div>
+	</section>
+</SitePage>
+
+<script>
+	// the main button follows the visitor's OS (Linux visitors get the Linux build); Windows is the default
+	const isLinux = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
+	const plat = document.querySelector<HTMLElement>(`[data-dl] .plat[data-platform="${isLinux ? 'linux' : 'windows'}"]`);
+	const btn = document.querySelector<HTMLAnchorElement>('[data-dl-main]');
+	if (plat && btn) {
+		btn.href = plat.dataset.url ?? btn.href;
+		const label = btn.querySelector('[data-dl-label]');
+		if (label) label.textContent = plat.dataset.label ?? label.textContent;
+	}
+</script>

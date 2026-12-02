@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-02T17:35:18.560526700+00:00",
+  "versions": {
+    "0.3 Alpha": {
+      "cover": "media/0-3-alpha/42c02706.webp",
+      "banner": "media/0-3-alpha/8787c1a0.webp"
+    },
+    "0.4 Alpha": {
+      "cover": "media/0-4-alpha/46cd1232.webp",
+      "banner": "media/0-4-alpha/94324a10.webp"
+    },
+    "0.5.1 Beta": {
+      "cover": "media/0-5-1-beta/11b9b19a.webp",
+      "banner": "media/0-5-1-beta/876a8a2e.webp"
+    },
+    "0.5.2 Beta": {
+      "cover": "media/0-5-2-beta/11b9b19a.webp",
+      "banner": "media/0-5-2-beta/876a8a2e.webp"
+    },
+    "Call of Pripyat 1.6.02 (OpenXRay)": {
+      "cover": "media/call-of-pripyat-1-6-02-openxray/7b2981d7.webp",
+      "banner": "media/call-of-pripyat-1-6-02-openxray/4adfed25.webp"
+    },
+    "Global War Dev": {
+      "cover": "media/global-war-dev/0a920bc3.webp",
+      "banner": "media/global-war-dev/526d5b65.webp",
+      "screenshots": [
+        "media/global-war-dev/6ec44650.webp",
+        "media/global-war-dev/5b634e61.webp",
+        "media/global-war-dev/040465dd.webp",
+        "media/global-war-dev/09affa8b.webp",
+        "media/global-war-dev/36a4d2b9.webp"
+      ],
+      "description": {
+        "en": "# STALKER: Global War\n\n**STALKER: Global War** is a modification that lets you create and experience your very own faction war in the Zone of Exclusion.\n\n## A World Built for War\n\n- **New OpenXRay 64-bit engine** — a modern technological foundation for the project.\n- **Reworked locations** — updated and redesigned environments throughout the Zone.\n- **New weapon pack** — a vast arsenal featuring a huge variety of firearms.\n- **Unique equipment** — exclusive armor suits and faction-specific gear sets for every faction.\n\n## The Great War for the Zone\n\nFactions fight for resources, territories, camps, strategic points, lairs, and bases. Each faction has its own leader, objectives, characteristics, and combat style.\n\nThere are no safe routes here: every crossroads, every pipe, and every ravine can become a new frontline.\n\n## Your War — Your Rules\n\nShape the global conflict exactly the way you want:\n\n- Remove unwanted elements and change the rules of war.\n- Create and edit your own factions using the built-in editor.\n- Completely customize your fighters' weapons and equipment.\n- Configure faction tactics and behavioral patterns.\n- Choose different scenarios for what happens after a faction leader is killed.\n- Or create your own **Battle Royale**, with no alliances, no neutrality, and no ceasefires — just total war between everyone!\n\n## From Rookie to Legend of the Zone\n\nYou are in control of your squads, your faction's development, and its path to dominance.\n\nStart with ordinary rookies just beginning their journey in the ranks of their faction, and turn them into true legends of the Zone.\n\nLead your faction through an endless meat grinder of battles. Capture territories, eliminate your enemies, and expand your influence.\n\n**Your goal is to dominate all others. Your reward is complete control of the Zone.**\n\n*The Zone belongs to no one anymore. But someone must become its master.*",
+        "ru": "# STALKER: Global War\n\n**STALKER: Global War** — модификация, позволяющая создать и прожить собственную войну фракций в Зоне отчуждения.\n\n## Мир, созданный для войны\n\n- **Новый движок OpenXRay 64-bit** — современная техническая основа проекта.\n- **Переработанные локации** — обновлённые и переосмысленные пространства Зоны.\n- **Новый оружейный пак** — огромный арсенал разнообразного вооружения.\n- **Уникальная экипировка** — эксклюзивные бронекостюмы и собственные комплекты снаряжения для каждой фракции.\n\n## Глобальная война за Зону\n\nФракции сражаются за ресурсы, территории, лагеря, ключевые точки, логова и базы. У каждой из них есть собственный лидер, цели, особенности и стиль ведения боя.\n\nЗдесь нет безопасных маршрутов: каждый перекрёсток, каждая труба и каждый овраг могут превратиться в новую линию фронта.\n\n## Твоя война — твои правила\n\nНастраивай глобальный конфликт так, как хочется именно тебе:\n\n- Убирай нежелательные элементы и изменяй правила войны.\n- Создавай и редактируй собственные фракции с помощью встроенного редактора.\n- Полностью меняй вооружение и экипировку бойцов.\n- Настраивай тактику и особенности поведения фракций.\n- Выбирай различные сценарии развития событий после гибели лидера.\n- Или устрой собственную **«Королевскую битву»**, в которой не будет союзов, нейтралитета и перемирий — только тотальная война всех против всех!\n\n## От новичка до легенды Зоны\n\nВ твоих руках — управление отрядами, развитие фракции и её путь к господству.\n\nНачни с обычных новичков, которые только делают первые шаги в рядах своей группировки, и преврати их в настоящих легенд Зоны.\n\nВеди свою фракцию через бесконечную мясорубку сражений, захватывай территории, уничтожай противников и расширяй своё влияние.\n\n**Твоя цель — доминирование над всеми остальными. Твоя награда — полный контроль над Зоной.**\n\n*Зона больше не принадлежит никому. Но кто-то обязательно должен стать её хозяином.*"
+      },
+      "tagline": {
+        "en": "The Zone recognizes no masters. Prove you're worthy of being the only one.",
+        "ru": "Зона не признаёт хозяев. Докажи, что достоин стать единственным."
+      }
+    }
+  }
+}

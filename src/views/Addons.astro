@@ -1,0 +1,111 @@
+---
+import { getImage } from 'astro:assets';
+import art from '../assets/art/hero_factions.jpg';
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import AddonCard from '../components/AddonCard.astro';
+import { getAddons } from '../lib/data';
+import { href, t, tOpt, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const addons = await getAddons(lang);
+const head = await getImage({ src: art, format: 'webp', width: 1600 });
+
+const countBy = (keys: string[]) => {
+	const m = new Map<string, number>();
+	for (const k of keys) m.set(k, (m.get(k) ?? 0) + 1);
+	return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+const types = countBy(addons.map((a) => a.type).filter(Boolean));
+const tags = countBy(addons.flatMap((a) => a.tags));
+---
+<SitePage title={t(lang, 'addons.title')} description={t(lang, 'addons.lead')} index={false}>
+	<section class="page-head art bleed" style={`--art:url('${head.src}')`}>
+		<div class="page-head-in">
+			<div>
+				<h1 class="page-title">{t(lang, 'addons.title')}</h1>
+				<p class="page-lead">{t(lang, 'addons.lead')}</p>
+			</div>
+			<a class="btn" href={href(lang, 'wiki/addons/publishing/')}><Icon name="book" />{t(lang, 'addons.publish')}</a>
+		</div>
+	</section>
+
+	<section class="section" style="padding-top:28px">
+		{addons.length === 0 ? (
+			<div class="empty chamfer">
+				<div class="em-ic"><Icon name="puzzle" /></div>
+				<h3>{t(lang, 'addons.empty.none')}</h3>
+				<div class="acts"><a class="btn primary" href={href(lang, 'wiki/addons/recipes/')}><Icon name="book" />{t(lang, 'addons.make')}</a></div>
+			</div>
+		) : (
+			<div class="cat-layout" data-catalog>
+				<aside class="facets-col">
+					<div class="facets chamfer">
+						{types.length > 1 && (
+							<div class="facet"><h5>{t(lang, 'addons.type')}</h5>
+								{types.map(([k, n]) => <label class="check"><input type="checkbox" data-f-type={k} />{tOpt(lang, `type.${k}`, k)}<em>{n}</em></label>)}
+							</div>
+						)}
+						<div class="facet"><h5>{t(lang, 'addons.tags')}</h5>
+							{tags.map(([k, n]) => <label class="check"><input type="checkbox" data-f-tag={k} />{tOpt(lang, `tag.${k}`, k)}<em>{n}</em></label>)}
+						</div>
+					</div>
+				</aside>
+				<div>
+					<div class="toolbar">
+						<label class="input" style="flex:1;min-width:220px"><Icon name="search" /><input type="search" placeholder={t(lang, 'addons.search')} data-f-q /></label>
+					</div>
+					<div class="toolbar" style="margin-top:-6px">
+						<span class="result-count" data-count data-tpl={t(lang, 'addons.shown', { n: '{n}', total: '{total}' })}>
+							{t(lang, 'addons.shown', { n: addons.length, total: addons.length })}
+						</span>
+					</div>
+					<div class="addons-grid cols-3" data-grid>{addons.map((a) => <AddonCard addon={a} lang={lang} />)}</div>
+					<div class="empty chamfer" data-empty hidden>
+						<div class="em-ic"><Icon name="search" /></div>
+						<h3>{t(lang, 'addons.empty.title')}</h3>
+						<p>{t(lang, 'addons.empty.text')}</p>
+						<div class="acts">
+							<button type="button" class="btn primary" data-reset><Icon name="refresh" />{t(lang, 'addons.reset')}</button>
+							<a class="btn" href={href(lang, 'wiki/addons/recipes/')}><Icon name="book" />{t(lang, 'addons.make')}</a>
+						</div>
+					</div>
+				</div>
+			</div>
+		)}
+	</section>
+</SitePage>
+
+<script>
+	// client-side filters: search text AND any of the checked types AND all of the checked tags
+	const root = document.querySelector<HTMLElement>('[data-catalog]');
+	if (root) {
+		const q = root.querySelector<HTMLInputElement>('[data-f-q]')!;
+		const cards = [...root.querySelectorAll<HTMLElement>('[data-grid] > a')];
+		const count = root.querySelector<HTMLElement>('[data-count]')!;
+		const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+		const grid = root.querySelector<HTMLElement>('[data-grid]')!;
+		const apply = () => {
+			const text = q.value.trim().toLowerCase();
+			const types = [...root.querySelectorAll<HTMLInputElement>('[data-f-type]:checked')].map((i) => i.dataset.fType!);
+			const tags = [...root.querySelectorAll<HTMLInputElement>('[data-f-tag]:checked')].map((i) => i.dataset.fTag!);
+			let shown = 0;
+			for (const c of cards) {
+				const ctags = (c.dataset.tags ?? '').split(' ');
+				const ok = (!text || (c.dataset.search ?? '').includes(text)) && (!types.length || types.includes(c.dataset.type ?? '')) && tags.every((tg) => ctags.includes(tg));
+				c.hidden = !ok;
+				if (ok) shown++;
+			}
+			count.textContent = (count.dataset.tpl ?? '').replace('{n}', String(shown)).replace('{total}', String(cards.length));
+			empty.hidden = shown > 0;
+			grid.hidden = shown === 0;
+		};
+		root.addEventListener('input', apply);
+		root.querySelector('[data-reset]')?.addEventListener('click', () => {
+			q.value = '';
+			root.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((i) => (i.checked = false));
+			apply();
+		});
+	}
+</script>

@@ -1,0 +1,105 @@
+---
+import { getImage } from 'astro:assets';
+import art from '../assets/art/hero_factions.jpg';
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import NewsCard from '../components/NewsCard.astro';
+import { getNews, type NewsItem } from '../lib/data';
+import { COMMUNITY } from '../../site.config.mjs';
+import { href, t, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const news = await getNews(lang);
+const head = await getImage({ src: art, format: 'webp', width: 1600 });
+
+const pinned = news.filter((n) => n.pinned);
+const rest = news.filter((n) => !n.pinned);
+// group by month of the date
+const groups: { label: string; items: NewsItem[] }[] = [];
+for (const n of rest) {
+	const d = new Date((n.date.length === 10 ? n.date + 'T00:00:00Z' : n.date) || 0);
+	const label = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+	const last = groups.at(-1);
+	if (last && last.label === label) last.items.push(n);
+	else groups.push({ label, items: [n] });
+}
+const versions = [...new Set(news.flatMap((n) => n.versions))];
+const commonCount = news.filter((n) => n.versions.length === 0).length;
+---
+<SitePage title={t(lang, 'news.title')} description={t(lang, 'news.lead')} index={false}>
+	<section class="page-head art bleed" style={`--art:url('${head.src}')`}>
+		<div class="page-head-in">
+			<div>
+				<h1 class="page-title">{t(lang, 'news.title')}</h1>
+				<p class="page-lead">{t(lang, 'news.lead')}</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="section" style="padding-top:32px">
+		<div class="two-col">
+			<div>
+				{news.length === 0 ? (
+					<div class="empty chamfer">
+						<div class="em-ic"><Icon name="radio" /></div>
+						<h3>{t(lang, 'news.empty.title')}</h3>
+						<p>{t(lang, 'news.empty.text')}</p>
+						<div class="acts">
+							<a class="btn primary" href={href(lang, 'download/')}><Icon name="download" />{t(lang, 'home.download')}</a>
+							<a class="btn" href={COMMUNITY.discord} rel="noopener"><Icon name="discord" />Discord</a>
+						</div>
+					</div>
+				) : (
+					<>
+						{versions.length > 0 && (
+							<div class="toolbar seg" data-news-filter>
+								<button type="button" aria-pressed="true" data-v="">{t(lang, 'news.all')} <small>{news.length}</small></button>
+								<button type="button" aria-pressed="false" data-v="-">{t(lang, 'news.common')} <small>{commonCount}</small></button>
+								{versions.map((v) => <button type="button" aria-pressed="false" data-v={v}>{v} <small>{news.filter((n) => n.versions.includes(v)).length}</small></button>)}
+							</div>
+						)}
+						<div data-news-list>
+							{pinned.map((n) => <NewsCard item={n} lang={lang} layout="feature" />)}
+							{groups.map((g) => (
+								<div data-news-group>
+									{g.label && <div class="year-sep">{g.label}</div>}
+									<div class="news-list">{g.items.map((n) => <NewsCard item={n} lang={lang} layout="row" />)}</div>
+								</div>
+							))}
+						</div>
+					</>
+				)}
+			</div>
+			<aside>
+				<div class="side-box chamfer">
+					<h4>{t(lang, 'news.follow')}</h4>
+					<ul class="link-list">
+						<li><a href={COMMUNITY.discord} rel="noopener"><Icon name="discord" />Discord</a></li>
+						<li><a href={COMMUNITY.telegram} rel="noopener"><Icon name="send" />Telegram</a></li>
+						<li><a href={COMMUNITY.vk} rel="noopener"><Icon name="users" />VK</a></li>
+					</ul>
+					<a class="btn primary full" style="margin-top:16px" href={href(lang, 'download/')}><Icon name="download" />{t(lang, 'home.download')}</a>
+				</div>
+			</aside>
+		</div>
+	</section>
+</SitePage>
+
+<script>
+	// client-side filter by mod version: "" = all, "-" = general news (no versions)
+	const bar = document.querySelector<HTMLElement>('[data-news-filter]');
+	bar?.addEventListener('click', (e) => {
+		const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
+		if (!btn) return;
+		const v = btn.dataset.v ?? '';
+		bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+		document.querySelectorAll<HTMLElement>('[data-news-list] [data-versions]').forEach((card) => {
+			const vs = (card.dataset.versions ?? '').split('|').filter(Boolean);
+			card.hidden = !(v === '' || (v === '-' ? vs.length === 0 : vs.includes(v)));
+		});
+		document.querySelectorAll<HTMLElement>('[data-news-group]').forEach((g) => {
+			g.hidden = !g.querySelector('[data-versions]:not([hidden])');
+		});
+	});
+</script>

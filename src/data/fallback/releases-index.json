@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "launcher": {
+  "version": "0.3.7",
+  "assets": [
+   {
+    "name": "Launcher",
+    "platform": "linux",
+    "size": 43956208,
+    "url": "https://github.com/ChugunovRoman/launcher-gw/releases/download/0.3.7/Launcher",
+    "sha256": null
+   },
+   {
+    "name": "Launcher.exe",
+    "platform": "windows",
+    "size": 31325696,
+    "url": "https://github.com/ChugunovRoman/launcher-gw/releases/download/0.3.7/Launcher.exe",
+    "sha256": null
+   }
+  ]
+ },
+ "releases": [
+  {
+   "name": "0.4 Alpha",
+   "total_size": 29715513289,
+   "total_files_count": 70133
+  },
+  {
+   "name": "Call of Pripyat 1.6.02 (OpenXRay)",
+   "total_size": 5009622363,
+   "total_files_count": 14066
+  },
+  {
+   "name": "0.5.2 Beta",
+   "total_size": 31774305377,
+   "total_files_count": 81840
+  },
+  {
+   "name": "0.5.1 Beta",
+   "total_size": 50869699892,
+   "total_files_count": 88918
+  },
+  {
+   "name": "Global War Dev",
+   "total_size": 30386539682,
+   "total_files_count": 84383
+  },
+  {
+   "name": "0.3 Alpha",
+   "total_size": 24744098842,
+   "total_files_count": 67362
+  }
+ ]
+}

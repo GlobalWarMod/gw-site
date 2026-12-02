@@ -1,0 +1,14 @@
+---
+// A site page (not a wiki article) inside the Starlight layout: same header, search and language switch as the wiki,
+// no sidebar and no table of contents. `index` = false keeps the page out of the search index (lists, home).
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+interface Props { title: string; description?: string; index?: boolean }
+const { title, description, index = true } = Astro.props;
+---
+<StarlightPage
+	frontmatter={{ title, description, template: 'splash', tableOfContents: false, editUrl: false, pagefind: index }}
+	hasSidebar={false}
+>
+	<div class="gw not-content"><slot /></div>
+</StarlightPage>

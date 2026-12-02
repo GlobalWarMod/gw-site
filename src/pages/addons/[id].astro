@@ -1,0 +1,11 @@
+---
+import View from '../../views/Addon.astro';
+import { getAddons } from '../../lib/data';
+
+export async function getStaticPaths() {
+	const all = await getAddons('ru');
+	return all.map((addon) => ({ params: { id: addon.id }, props: { addon } }));
+}
+const { addon } = Astro.props;
+---
+<View lang="ru" addon={addon} />

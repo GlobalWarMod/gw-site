@@ -1,0 +1,61 @@
+---
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import { type NewsItem } from '../lib/data';
+import { renderMarkdown } from '../lib/md';
+import { COMMUNITY } from '../../site.config.mjs';
+import { formatDate, href, t, type Lang } from '../i18n';
+
+interface Props { lang: Lang; item: NewsItem; all: NewsItem[] }
+const { lang, item: n, all } = Astro.props;
+const idx = all.findIndex((x) => x.id === n.id);
+const newer = idx > 0 ? all[idx - 1] : undefined;
+const older = idx >= 0 && idx < all.length - 1 ? all[idx + 1] : undefined;
+const others = all.filter((x) => x.id !== n.id).slice(0, 3);
+const body = n.body ? renderMarkdown(n.body) : '';
+---
+<SitePage title={n.title} description={n.summary}>
+	<section class="section" style="padding-top:8px">
+		<div class="two-col">
+			<article class="article">
+				<div class="crumbs"><a href={href(lang, 'news/')}>{t(lang, 'news.title')}</a><Icon name="chev" size={12} /><span>{formatDate(lang, n.date)}</span></div>
+				{n.image && <div class="article-hero" style={`background-image:url('${n.image}')`}></div>}
+				<div class="meta">
+					<Icon name="cal" size={14} />{formatDate(lang, n.date)}
+					{n.pinned && <span class="chip amber">{t(lang, 'news.pinned')}</span>}
+					{n.versions.map((v) => <span class="chip blue">{v}</span>)}
+				</div>
+				<h1>{n.title}</h1>
+				{n.summary && <p class="page-lead" style="font-size:18px;margin-bottom:1rem">{n.summary}</p>}
+				{body && <div class="prose" set:html={body} />}
+				<div class="article-foot">
+					<a class="btn primary" href={href(lang, 'download/')}><Icon name="download" />{t(lang, 'home.download')}</a>
+					{n.link && <a class="btn" href={n.link} rel="noopener nofollow" target="_blank"><Icon name="ext" />{t(lang, 'news.link')}</a>}
+					<a class="btn" href={COMMUNITY.discord} rel="noopener"><Icon name="discord" />Discord</a>
+				</div>
+				{(older || newer) && (
+					<div class="pager">
+						{older && <a class="chamfer" href={href(lang, `news/${older.id}/`)}><small>← {formatDate(lang, older.date)}</small><b>{older.title}</b></a>}
+						{newer && <a class="next chamfer" href={href(lang, `news/${newer.id}/`)}><small>{formatDate(lang, newer.date)} →</small><b>{newer.title}</b></a>}
+					</div>
+				)}
+			</article>
+			<aside>
+				{others.length > 0 && (
+					<div class="side-box chamfer">
+						<h4>{t(lang, 'news.more')}</h4>
+						<div class="mini-news">
+							{others.map((o) => (
+								<a href={href(lang, `news/${o.id}/`)}>
+									{o.image ? <div class="ph" style={`background-image:url('${o.image}')`}></div> : <div class="ph cover-empty"><Icon name="radio" size={20} /></div>}
+									<div><b>{o.title}</b><small>{formatDate(lang, o.date)}</small></div>
+								</a>
+							))}
+						</div>
+						<a class="sec-link" style="margin-top:16px" href={href(lang, 'news/')}>{t(lang, 'news.back')}<Icon name="arrow" /></a>
+					</div>
+				)}
+			</aside>
+		</div>
+	</section>
+</SitePage>

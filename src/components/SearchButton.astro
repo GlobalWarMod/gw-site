@@ -1,0 +1,12 @@
+---
+// A big search field that opens the Starlight search dialog (Ctrl K) of the header.
+import Icon from './Icon.astro';
+interface Props { placeholder: string }
+const { placeholder } = Astro.props;
+---
+<button type="button" class="big-search" data-gw-search><Icon name="search" /><span>{placeholder}</span><kbd>Ctrl K</kbd></button>
+<script>
+	document.querySelectorAll<HTMLButtonElement>('[data-gw-search]').forEach((b) =>
+		b.addEventListener('click', () => document.querySelector<HTMLButtonElement>('site-search button[data-open-modal]')?.click()),
+	);
+</script>

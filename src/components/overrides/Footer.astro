@@ -1,0 +1,67 @@
+---
+// Wiki articles: the Starlight footer (edit link, last update, prev/next). Site pages: the site footer.
+import Default from '@astrojs/starlight/components/Footer.astro';
+import { COMMUNITY } from '../../../site.config.mjs';
+import { href, langOf, t } from '../../i18n';
+import { isWikiArticle } from '../../lib/route';
+
+const route = Astro.locals.starlightRoute;
+const wiki = isWikiArticle(route.id);
+const lang = langOf(route.locale);
+---
+{wiki ? <Default /> : (
+	<footer class="gw-foot not-content">
+		<div>
+			<div class="gw-foot-logo">Global War</div>
+			<p>{t(lang, 'foot.note')}</p>
+		</div>
+		<div>
+			<h4>{t(lang, 'foot.project')}</h4>
+			<ul>
+				<li><a href={href(lang, 'news/')}>{t(lang, 'nav.news')}</a></li>
+				<li><a href={href(lang, 'download/')}>{t(lang, 'nav.download')}</a></li>
+				<li><a href={href(lang, 'addons/')}>{t(lang, 'nav.addons')}</a></li>
+			</ul>
+		</div>
+		<div>
+			<h4>{t(lang, 'foot.authors')}</h4>
+			<ul>
+				<li><a href={href(lang, 'wiki/')}>{t(lang, 'nav.wiki')}</a></li>
+				<li><a href={href(lang, 'wiki/plugins/')}>{t(lang, 'foot.pluginApi')}</a></li>
+				<li><a href={href(lang, 'wiki/addons/changelog/')}>{t(lang, 'foot.changelog')}</a></li>
+			</ul>
+		</div>
+		<div>
+			<h4>{t(lang, 'foot.community')}</h4>
+			<ul>
+				<li><a href={COMMUNITY.discord} rel="noopener">Discord</a></li>
+				<li><a href={COMMUNITY.telegram} rel="noopener">Telegram</a></li>
+				<li><a href={COMMUNITY.vk} rel="noopener">VK</a></li>
+				<li><a href={COMMUNITY.github} rel="noopener">GitHub</a></li>
+			</ul>
+		</div>
+	</footer>
+)}
+
+<style>
+	.gw-foot {
+		display: grid;
+		grid-template-columns: 1.4fr 1fr 1fr 1fr;
+		gap: 2rem;
+		margin-top: 3rem;
+		padding: 2.25rem 0 1rem;
+		border-top: 1px solid var(--c-line);
+		font-size: 13px;
+		color: var(--c-text-3);
+	}
+	.gw-foot-logo { font-family: var(--f-head); font-weight: 600; font-size: 20px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c-text); }
+	.gw-foot p { margin: 0.75rem 0 0; max-width: 320px; }
+	.gw-foot h4 { margin: 0 0 0.75rem; font-family: var(--f-head); font-weight: 500; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--c-text-2); }
+	.gw-foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+	.gw-foot a { color: var(--c-text-3); text-decoration: none; }
+	.gw-foot a:hover { color: var(--c-amber-hi); }
+	@media (max-width: 50rem) {
+		.gw-foot { grid-template-columns: 1fr 1fr; }
+		.gw-foot > div:first-child { grid-column: span 2; }
+	}
+</style>

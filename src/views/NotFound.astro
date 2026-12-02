@@ -1,0 +1,26 @@
+---
+import { getImage } from 'astro:assets';
+import art from '../assets/art/hero_bridge.jpg';
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import SearchButton from '../components/SearchButton.astro';
+import { href, t, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const bg = await getImage({ src: art, format: 'webp', width: 1600 });
+---
+<SitePage title="404" index={false}>
+	<section class="nf bleed" style={`--art:url('${bg.src}')`}>
+		<div class="in">
+			<div class="code">404</div>
+			<h1>{t(lang, 'nf.title')}</h1>
+			<p>{t(lang, 'nf.text')}</p>
+			<div class="acts">
+				<a class="btn primary lg" href={href(lang, '')}><Icon name="back" />{t(lang, 'nf.home')}</a>
+				<a class="btn lg" href={href(lang, 'wiki/')}><Icon name="book" />{t(lang, 'nav.wiki')}</a>
+			</div>
+			<div style="margin-top:28px;max-width:460px"><SearchButton placeholder={t(lang, 'wiki.search')} /></div>
+		</div>
+	</section>
+</SitePage>

@@ -1,0 +1,92 @@
+---
+import SitePage from '../components/SitePage.astro';
+import Icon from '../components/Icon.astro';
+import { type Addon } from '../lib/data';
+import { renderMarkdown, stripTitle } from '../lib/md';
+import { formatDate, formatSize, href, t, tOpt, type Lang } from '../i18n';
+
+interface Props { lang: Lang; addon: Addon }
+const { lang, addon: a } = Astro.props;
+const v = a.versions[0];
+const cover = a.screenshots[0] ?? a.icon;
+const desc = a.description ? renderMarkdown(stripTitle(a.description), a.descriptionBase) : '';
+const zipLabel = (x: { parts: number }) => (x.parts > 1 ? t(lang, 'addons.zipParts', { n: x.parts }) : t(lang, 'addons.zip'));
+const deps = v ? [
+	['addons.depends', v.depends], ['addons.loadAfter', v.load_after], ['addons.conflicts', v.conflicts],
+].filter(([, val]) => val && String(val).trim()) as [Parameters<typeof t>[1], string][] : [];
+const issues = a.source ? `${a.source}/issues` : null;
+---
+<SitePage title={a.name} description={a.summary}>
+	<section style="padding-top:8px">
+		<div class="crumbs"><a href={href(lang, 'addons/')}>{t(lang, 'addons.title')}</a><Icon name="chev" size={12} /><span>{a.name}</span></div>
+		<div class="addon-head">
+			{cover
+				? <div class="cover ph" style={`background-image:url('${cover}')`}></div>
+				: <div class="cover ph cover-empty"><Icon name="puzzle" /></div>}
+			<div>
+				<div class="tags">
+					{a.type && <span class="chip amber">{tOpt(lang, `type.${a.type}`, a.type)}</span>}
+					{a.tags.map((tg) => <span class="chip">{tOpt(lang, `tag.${tg}`, tg)}</span>)}
+				</div>
+				<h1>{a.name}</h1>
+				<div class="by">{a.authors.join(', ')} · <span class="mono">{a.id}</span></div>
+				{a.summary && <p class="summary">{a.summary}</p>}
+				{v?.breaks_saves && <div class="tags"><span class="chip amber"><Icon name="warn" size={12} />{t(lang, 'addons.breaksSaves')}</span></div>}
+			</div>
+			<div class="install-box chamfer">
+				{v && <div class="ver"><span class="dim">{t(lang, 'addons.version')}</span><b>{v.v}</b></div>}
+				<div class="install-note"><Icon name="rocket" /><div><b>{t(lang, 'addons.install.title')}</b><span>{t(lang, 'addons.install.text')}</span></div></div>
+				{v?.zip && <a class="btn" href={v.zip} rel={v.parts > 1 ? 'noopener' : undefined}><Icon name="box" />{zipLabel(v)}</a>}
+				<small>{t(lang, 'addons.zip.note')} {t(lang, 'addons.noLauncher')} <a href={href(lang, 'download/')}>{t(lang, 'addons.downloadIt')}</a>.</small>
+				<dl class="facts">
+					{v?.api && <><dt>{t(lang, 'addons.api')}</dt><dd class="value">{t(lang, 'addons.apiFrom', { v: v.api })}</dd></>}
+					{a.license && <><dt>{t(lang, 'addons.license')}</dt><dd>{a.license}</dd></>}
+					{a.source && <><dt>{t(lang, 'addons.source')}</dt><dd><a href={a.source} rel="noopener">GitHub</a></dd></>}
+				</dl>
+			</div>
+		</div>
+
+		<div class="two-col" style="margin:28px 0 40px">
+			<div>
+				{desc && <div class="prose" set:html={desc} />}
+				{a.screenshots.length > 1 && (
+					<div class="gallery">{a.screenshots.map((s) => <a href={s} target="_blank" rel="noopener" style={`background-image:url('${s}')`} aria-label={a.name}></a>)}</div>
+				)}
+				{a.versions.length > 0 && (
+					<>
+						<h2 class="h-sub">{t(lang, 'addons.versions')}</h2>
+						<table class="table">
+							<thead><tr><th>{t(lang, 'addons.col.version')}</th><th>{t(lang, 'addons.col.date')}</th><th>{t(lang, 'addons.col.api')}</th><th>{t(lang, 'addons.col.size')}</th><th></th></tr></thead>
+							<tbody>
+								{a.versions.map((x) => (
+									<tr>
+										<td class="value">{x.v}{x.pre && <span class="dim"> {t(lang, 'addons.pre')}</span>}</td>
+										<td class="dim">{x.date ? formatDate(lang, x.date) : '—'}</td>
+										<td>{x.api || '—'}</td>
+										<td class="dim">{x.size ? formatSize(lang, x.size) : '—'}</td>
+										<td style="text-align:right">{x.zip && <a class="sec-link" href={x.zip} title={zipLabel(x)}><Icon name="download" />{x.parts > 1 ? `.zip ×${x.parts}` : '.zip'}</a>}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</>
+				)}
+			</div>
+			<aside>
+				{deps.length > 0 && (
+					<div class="side-box chamfer">
+						<h4>{t(lang, 'addons.depends')}</h4>
+						<dl class="facts">{deps.map(([k, val]) => <><dt>{t(lang, k)}</dt><dd class="mono">{val}</dd></>)}</dl>
+					</div>
+				)}
+				{issues && (
+					<div class="side-box chamfer">
+						<h4>{t(lang, 'addons.bug')}</h4>
+						<p class="muted" style="margin:0 0 12px;font-size:14px">{t(lang, 'addons.bug.text')}</p>
+						<a class="btn sm full" href={issues} rel="noopener"><Icon name="github" size={16} />{t(lang, 'addons.bug.btn')}</a>
+					</div>
+				)}
+			</aside>
+		</div>
+	</section>
+</SitePage>

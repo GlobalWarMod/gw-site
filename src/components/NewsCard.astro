@@ -1,0 +1,25 @@
+---
+// One news item in three layouts: card (home grid), row (news list), feature (pinned on the news page).
+import type { NewsItem } from '../lib/data';
+import { formatDate, href, t, type Lang } from '../i18n';
+import Icon from './Icon.astro';
+
+interface Props { item: NewsItem; lang: Lang; layout?: 'card' | 'big' | 'row' | 'feature' }
+const { item: n, lang, layout = 'card' } = Astro.props;
+const url = href(lang, `news/${n.id}/`);
+const cls = layout === 'feature' ? 'news-feature' : layout === 'row' ? 'news-row' : layout === 'big' ? 'news-card big' : 'news-card';
+const Tag = layout === 'feature' ? 'h2' : 'h3';
+---
+<a class={`${cls} chamfer`} href={url} data-versions={n.versions.join('|')}>
+	{n.image ? <div class="ph" style={`background-image:url('${n.image}')`}></div> : <div class="ph cover-empty"><Icon name="radio" /></div>}
+	<div class="body">
+		<div class="meta">
+			{n.pinned && <span class="chip amber"><Icon name="pin" size={12} />{t(lang, 'news.pinned')}</span>}
+			{n.date && <span>{formatDate(lang, n.date)}</span>}
+			{n.versions.map((v) => <span class="chip blue">{v}</span>)}
+		</div>
+		<Tag>{n.title}</Tag>
+		{n.summary && <p>{n.summary}</p>}
+		{layout === 'feature' && <span class="sec-link" style="color:var(--c-amber-hi)">{t(lang, 'news.read')}<Icon name="arrow" /></span>}
+	</div>
+</a>

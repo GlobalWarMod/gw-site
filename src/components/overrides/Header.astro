@@ -1,0 +1,122 @@
+---
+// The site header on every page (wiki and site pages): logo, the top menu of the sections, the Starlight search
+// (Ctrl K, Pagefind), the language switch. On narrow screens the menu folds into a burger.
+import LanguageSelect from 'virtual:starlight/components/LanguageSelect';
+import Search from 'virtual:starlight/components/Search';
+import SiteTitle from 'virtual:starlight/components/SiteTitle';
+import { href, langOf, t, type Key } from '../../i18n';
+import { section } from '../../lib/route';
+import Icon from '../Icon.astro';
+
+const route = Astro.locals.starlightRoute;
+const lang = langOf(route.locale);
+const active = section(route.id);
+const items: [string, Key, string][] = [
+	['home', 'nav.home', ''],
+	['news', 'nav.news', 'news/'],
+	['wiki', 'nav.wiki', 'wiki/'],
+	['addons', 'nav.addons', 'addons/'],
+	['download', 'nav.download', 'download/'],
+];
+---
+
+<div class="gw-header">
+	<details class="gw-burger">
+		<summary aria-label={t(lang, 'nav.menu')}><Icon name="menu" /></summary>
+		<nav class="gw-burger-menu">
+			{items.map(([id, key, path]) => <a href={href(lang, path)} aria-current={id === active ? 'page' : undefined}>{t(lang, key)}</a>)}
+			<!-- below md the header hides the language switch; the menu carries it instead -->
+			<div class="gw-burger-lang md:sl-hidden"><LanguageSelect /></div>
+		</nav>
+	</details>
+	<div class="title-wrapper sl-flex"><SiteTitle /></div>
+	<nav class="gw-nav" aria-label={t(lang, 'nav.menu')}>
+		{items.map(([id, key, path]) => <a href={href(lang, path)} aria-current={id === active ? 'page' : undefined}>{t(lang, key)}</a>)}
+	</nav>
+	<div class="gw-tools">
+		<div class="sl-flex print:hidden"><Search /></div>
+		<div class="sl-hidden md:sl-flex print:hidden gw-lang"><LanguageSelect /></div>
+	</div>
+</div>
+
+<style>
+	.gw-header {
+		display: flex;
+		align-items: center;
+		gap: 2rem;
+		height: 100%;
+	}
+	.title-wrapper {
+		overflow: clip;
+		padding: 0.25rem;
+		margin: -0.25rem;
+		min-width: 0;
+		flex: none;
+	}
+	.gw-nav {
+		display: flex;
+		gap: 0.25rem;
+		height: 100%;
+	}
+	.gw-nav a,
+	.gw-burger-menu a {
+		font-family: var(--f-head);
+		font-size: 15px;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--c-text-2);
+		text-decoration: none;
+	}
+	.gw-nav a {
+		display: flex;
+		align-items: center;
+		padding: 0 0.875rem;
+		border-bottom: 2px solid transparent;
+		margin-bottom: -1px;
+	}
+	.gw-nav a:hover { color: var(--c-text); }
+	.gw-nav a[aria-current='page'] { color: var(--c-text); border-bottom-color: var(--c-amber); }
+	.gw-tools {
+		margin-left: auto;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.gw-burger { display: none; position: relative; }
+	.gw-burger summary {
+		list-style: none;
+		cursor: pointer;
+		width: 36px;
+		height: 36px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--c-line);
+		color: var(--c-text-2);
+	}
+	.gw-burger summary::-webkit-details-marker { display: none; }
+	.gw-burger-menu {
+		position: absolute;
+		top: calc(100% + 12px);
+		left: 0;
+		z-index: 30;
+		min-width: 220px;
+		display: flex;
+		flex-direction: column;
+		background: var(--c-panel-solid);
+		border: 1px solid var(--c-line-2);
+		box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+	}
+	.gw-burger-menu a { padding: 12px 16px; border-bottom: 1px solid var(--c-line-soft); }
+	.gw-burger-menu a[aria-current='page'] { color: var(--c-amber-hi); box-shadow: inset 3px 0 0 var(--c-amber); }
+	.gw-burger-lang { padding: 10px 16px; }
+
+	@media (max-width: 72rem) {
+		.gw-header { gap: 1rem; }
+		.gw-nav a { padding: 0 0.5rem; font-size: 14px; }
+	}
+	@media (max-width: 60rem) {
+		.gw-nav { display: none; }
+		.gw-burger { display: block; }
+		.gw-header { gap: 0.75rem; }
+	}
+</style>

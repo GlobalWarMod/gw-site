@@ -1,0 +1,11 @@
+---
+import View from '../../views/NewsItem.astro';
+import { getNews } from '../../lib/data';
+
+export async function getStaticPaths() {
+	const all = await getNews('ru');
+	return all.map((item) => ({ params: { id: item.id }, props: { item, all } }));
+}
+const { item, all } = Astro.props;
+---
+<View lang="ru" item={item} all={all} />

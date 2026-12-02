@@ -1,0 +1,20 @@
+{
+  "name": "gw-site",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check:links": "node scripts/check-links.mjs",
+    "wiki:import": "python scripts/import_wiki.py"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/oswald": "^5.3.0",
+    "astro": "^7.4.14",
+    "marked": "^18.4.0"
+  }
+}
