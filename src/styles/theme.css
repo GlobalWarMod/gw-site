@@ -85,7 +85,22 @@ html {
 	background-size: auto, 512px 512px;
 	background-attachment: fixed;
 	color-scheme: dark;
+	scrollbar-color: var(--c-line-2) var(--c-bg);
 }
+/* full-bleed blocks (.bleed) are 100vw wide and vw includes the scrollbar: clip them on the page frame, so the page
+   gets no horizontal scroll (clip on html would act as hidden and still let the page shift) */
+.main-frame { overflow-x: clip; }
+
+/* scrollbars: thin, dark, amber on hover - the same as the launcher (launcher-new/src/ui/tokens.css) */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--c-line-2) transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--c-line-2); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--c-amber-lo); }
+::-webkit-scrollbar-corner { background: transparent; }
 body { color: var(--sl-color-text); }
 ::selection { background: var(--c-amber); color: var(--c-text-inv); }
 :focus-visible { outline: 1px solid var(--c-amber); outline-offset: 2px; }
