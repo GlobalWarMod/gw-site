@@ -533,7 +533,7 @@ addons.register_task("my_intro", {
 })
 ```
 
-`task:return_target()` works before readiness to turn in too: it is "who is nearest of those who accept a turn-in" by the `turn_in` rule and `return_target`, so it is handy for putting a mark on the nearest NPC of a role. To give such a quest only in a new game: a new game does not send `load_state`, so subscribe to it in the module's `on_game_start` and check a flag in `available`. The game mode is `addons.game_mode()` (the mode id: `meatgrinder`, `survival`, an addon mode; `gw_game_modes.special()` covers only Meat Grinder and Survival and does not see addon modes), and how a mode runs the game is better asked with the rules `addons.game_mode_rule(name)` (see "[Mode rules](../../lua_api/#mode-rules-rules)") than by comparing ids. The new game sector is `gw_game_state.get("sector")` (`"default"` is a regular game, `"vs_<faction>"` is "Last Stand", `"empty"` is an empty Zone, `"gw_survival"` is survival).
+`task:return_target()` works before readiness to turn in too: it is "who is nearest of those who accept a turn-in" by the `turn_in` rule and `return_target`, so it is handy for putting a mark on the nearest NPC of a role. To give such a quest only in a new game: a new game does not send `load_state`, so subscribe to it in the module's `on_game_start` and check a flag in `available`. The game mode is `addons.game_mode()` (the mode id: `meatgrinder`, `survival`, an addon mode; `gw_game_modes.special()` covers only Meat Grinder and Survival and does not see addon modes), and how a mode runs the game is better asked with the rules `addons.game_mode_rule(name)` (see "[Mode rules](../../lua_api/#mode-rules-rules)") than by comparing ids. The new game sector is `gw_game_state.get("sector")` (`"default"` is a regular game, `"vs_<faction>"` is "Last Frontier", `"empty"` is an empty Zone, `"gw_survival"` is survival).
 
 ## How do you give a reward?
 
@@ -898,7 +898,7 @@ on_give = function(task)
 end,
 ```
 
-`task:objects()` gives the ids of the issue objects, and `task:release(id)` deletes now. A squad created by `spawn_squad` stands at its smart terrain until the end of the issue (it does not go into the simulation); after the end without deletion, it goes into the simulation. An attack "like the game's" (the faction attack section, news, a "Last Stand" wave) is `utils.spawn_attack_squad(from_id, faction, target_id, {news = true})` → the squad id or `nil, reason` (`"no_smart"`, `"no_target"`, `"no_section"`, `"not_created"`; with `"no_section"`, the third value is the section that is not in `system.ltx`, or `nil` if the faction has no attack section); to take it into the issue, use `task:track(id, {cleanup = "fail"})`.
+`task:objects()` gives the ids of the issue objects, and `task:release(id)` deletes now. A squad created by `spawn_squad` stands at its smart terrain until the end of the issue (it does not go into the simulation); after the end without deletion, it goes into the simulation. An attack "like the game's" (the faction attack section, news, a "Last Frontier" wave) is `utils.spawn_attack_squad(from_id, faction, target_id, {news = true})` → the squad id or `nil, reason` (`"no_smart"`, `"no_target"`, `"no_section"`, `"not_created"`; with `"no_section"`, the third value is the section that is not in `system.ltx`, or `nil` if the faction has no attack section); to take it into the issue, use `task:track(id, {cleanup = "fail"})`.
 
 ## How do you make an escort and "bring to a point"?
 

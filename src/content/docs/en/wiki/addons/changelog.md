@@ -456,7 +456,7 @@ A **xrGame** rebuild is needed; the Plugin API did not change. Additions only.
   - Map spot type `yellow_location` (`map_spots.xml`, `map_spots_16.xml`).
 
 - New event bus events for quests (additions only). "[Events for quests](../lua_api/#events-for-quests-smart-terrain-attack-leader-death-surge-deal)", "[Event list](../../plugins/api/events_list/)".
-  - `smart_terrain_on_attack(target_id, faction, squad_id, from_id, owner)` — a squad was created at a smart terrain and sent to a target smart terrain (a faction attack, an attack from the PDA, a "Last Stand" wave); online and offline, once per squad.
+  - `smart_terrain_on_attack(target_id, faction, squad_id, from_id, owner)` — a squad was created at a smart terrain and sent to a target smart terrain (a faction attack, an attack from the PDA, a "Last Frontier" wave); online and offline, once per squad.
   - `faction_leader_on_death(faction, victim_id, killer_id, killer_faction, consequence, offline)` — a faction leader died, once per leader; `consequence` is the consequence type (`treachery`, `vassalitet`, `disbandment`…).
   - `surge_on_start(kind)`, `surge_on_end(kind, skipped)` — a surge (`"surge"`) and a psi-storm (`"psi_storm"`); `skipped = true` — the surge passed without being shown.
   - `actor_on_trade_deal(partner, money_got, money_paid, sold_ids, bought_ids)` — the outcome of a deal as one event (sent by the engine: requires a new game build).

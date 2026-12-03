@@ -16,16 +16,16 @@ You type commands in this window. Enter a command or paste it (Shift+Insert) and
 
 Enter these commands one by one:
 
-1. `git config --global user.name "ВАШ_ЛОГИН_НА_ГИТЛАБЕ"` — your login on `gitlab.com`.
-2. `git config --global user.email "ВАША_ПОЧТА_НА_ГИТЛАБЕ"` — the email you used to register on `gitlab.com`.
-3. `ssh-keygen -t rsa -C ВАША_ПОЧТА_НА_ГИТЛАБЕ` — creates an SSH key. Press Enter for all questions.
+1. `git config --global user.name "YOUR_GITLAB_LOGIN"` — your login on `gitlab.com`.
+2. `git config --global user.email "YOUR_GITLAB_EMAIL"` — the email you used to register on `gitlab.com`.
+3. `ssh-keygen -t rsa -C YOUR_GITLAB_EMAIL` — creates an SSH key. Press Enter for all questions.
 4. `eval "$(ssh-agent -s)"` — starts the ssh agent, which supplies the key when you work with GitLab.
 
 The first two commands tell Git who you are. You need the key so you don't have to enter a login and password every time you contact GitLab.
 
 ## Adding the SSH key to GitLab
 
-1. Open the folder `C:/users/ИМЯ_ВАШЕГО_ПОЛЬЗОВАТЕЛЯ/.ssh`. It has two files:
+1. Open the folder `C:/users/YOUR_USER_NAME/.ssh`. It has two files:
    - **id_rsa** — the private part of the key. Only you should have it. Don't lose it, or you will have to create a new key.
    - **id_rsa.pub** — the public part. Open it in a text editor and copy its contents.
 2. On `gitlab.com`, click your avatar → **Preferences** → **SSH Keys** → **Add new key**. Paste the contents of `id_rsa.pub` into the **Key** field, clear the **Expiration date** (the cross next to the calendar icon), and click **Add key**.
@@ -37,10 +37,10 @@ The token is needed by the Perl scripts in the `GlobalWar/gamedata/helpers/` fol
 1. On `gitlab.com`, open **Access Tokens** in your profile settings and click **Add new token**.
 2. In the **Name** field, enter a name, for example `Api token`. Clear the **Expiration date**, select **api** in **Scopes**, and click **Create personal access token**.
 3. The token is shown only once. Copy it and store it in a safe place.
-4. Add the token to your environment variables. In Git Bash, run this (replace `ВАШ_ТОКЕН` with your token):
+4. Add the token to your environment variables. In Git Bash, run this (replace `YOUR_TOKEN` with your token):
 
    ```bash
-   echo "test -f ~/.bashrc && . ~/.bashrc" > ~/.bash_profile && echo "export GITLAB_COM_TOKEN='ВАШ_ТОКЕН'" >> ~/.bashrc
+   echo "test -f ~/.bashrc && . ~/.bashrc" > ~/.bash_profile && echo "export GITLAB_COM_TOKEN='YOUR_TOKEN'" >> ~/.bashrc
    ```
 
 Now you can close Git Bash. Next chapter: "[Cloning the project](../clonerepos/)".

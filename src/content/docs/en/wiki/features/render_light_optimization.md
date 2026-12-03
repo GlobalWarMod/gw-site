@@ -110,7 +110,8 @@ The settings are the `r2_*` console variables (the list is below). Some optimiza
 
 ### LOD shadow skip
 
-| CVar |---|---|
+| CVar | `r2_light_degrade_lod` |
+|---|---|
 | Type | float |
 | Default | 1 |
 | Range | 0–1 |

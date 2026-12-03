@@ -110,7 +110,8 @@ importedUpdated: 2026-09-05
 
 ### LOD-скип теней
 
-| CVar |---|---|
+| CVar | `r2_light_degrade_lod` |
+|---|---|
 | Тип | float |
 | Дефолт | 1 |
 | Диапазон | 0–1 |
