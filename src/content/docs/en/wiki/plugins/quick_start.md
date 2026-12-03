@@ -10,7 +10,7 @@ importedUpdated: 2026-11-15
 ## What you need
 
 - A set-up environment for building the engine: Visual Studio 2022 with the components "Desktop development with C++" and "C++ CMake tools for Windows". CMake and Ninja come from this Visual Studio, so you do not need to install them separately.
-- The `xray-16` (branch `globalwar`) and `GlobalWar` repositories cloned next to each other, as described in the section "[Development](../../develop/)". The `GlobalWar/addons` folder is a git submodule (repository `git@gitlab.com:great-war/addons.git`, branch `master`): after cloning or `pull`, run `git submodule update --init addons` in `GlobalWar`, otherwise the folder will be empty. You need the shared build files from it (`CMakeLists.txt`, `cmake\`), and from `xray-16` the Plugin API headers (`xray-16\src\xrAddonHost\include\gwp\`) and the build script.
+- The `xray-16` (branch `globalwar`) and `GlobalWar` repositories cloned next to each other. The `GlobalWar/addons` folder is a git submodule (repository `git@gitlab.com:great-war/addons.git`, branch `master`): after cloning or `pull`, run `git submodule update --init addons` in `GlobalWar`, otherwise the folder will be empty. You need the shared build files from it (`CMakeLists.txt`, `cmake\`), and from `xray-16` the Plugin API headers (`xray-16\src\xrAddonHost\include\gwp\`) and the build script.
 - Knowledge of C++. Inside a plugin you can use C++20 and the standard library.
 
 This page describes the build on Windows. On Linux and macOS a plugin is built with zig, including from a Windows machine: see "[Build for Linux and macOS](../build/#build-for-linux-and-macos)".

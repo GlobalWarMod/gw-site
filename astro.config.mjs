@@ -64,7 +64,6 @@ export default defineConfig({
 				{ label: 'Аддоны', translations: { en: 'Addons' }, collapsed: true, items: [{ autogenerate: { directory: 'wiki/addons' } }] },
 				{ label: 'Плагины', translations: { en: 'Plugins' }, collapsed: true, items: [{ autogenerate: { directory: 'wiki/plugins' } }] },
 				{ label: 'Фичи движка', translations: { en: 'Engine features' }, collapsed: true, items: [{ autogenerate: { directory: 'wiki/features' } }] },
-				{ label: 'Разработка', translations: { en: 'Development' }, collapsed: true, items: [{ autogenerate: { directory: 'wiki/develop' } }] },
 			],
 		}),
 	],

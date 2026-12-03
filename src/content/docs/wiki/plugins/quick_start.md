@@ -10,7 +10,7 @@ importedUpdated: 2026-11-15
 ## Что понадобится
 
 - Настроенное окружение для сборки движка: Visual Studio 2022 с компонентами "Разработка классических приложений на C++" и "C++ CMake tools for Windows". CMake и Ninja берутся из этой студии, отдельно их ставить не нужно.
-- Клонированные репозитории `xray-16` (ветка `globalwar`) и `GlobalWar` рядом друг с другом, как описано в разделе "[Разработка](../../develop/)". Папка `GlobalWar/addons` — git-сабмодуль (репозиторий `git@gitlab.com:great-war/addons.git`, ветка `master`): после клонирования или `pull` выполните в `GlobalWar` команду `git submodule update --init addons`, иначе папка будет пустой. Из неё нужны общие файлы сборки (`CMakeLists.txt`, `cmake\`), из `xray-16` — заголовки Plugin API (`xray-16\src\xrAddonHost\include\gwp\`) и скрипт сборки.
+- Клонированные репозитории `xray-16` (ветка `globalwar`) и `GlobalWar` рядом друг с другом. Папка `GlobalWar/addons` — git-сабмодуль (репозиторий `git@gitlab.com:great-war/addons.git`, ветка `master`): после клонирования или `pull` выполните в `GlobalWar` команду `git submodule update --init addons`, иначе папка будет пустой. Из неё нужны общие файлы сборки (`CMakeLists.txt`, `cmake\`), из `xray-16` — заголовки Plugin API (`xray-16\src\xrAddonHost\include\gwp\`) и скрипт сборки.
 - Знание C++. Внутри плагина можно использовать C++20 и стандартную библиотеку.
 
 Здесь описана сборка под Windows. Под Linux и macOS плагин собирается zig, в том числе с Windows-машины: см. "[Сборка под Linux и macOS](../build/#сборка-под-linux-и-macos)".

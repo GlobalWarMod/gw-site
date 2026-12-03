@@ -82,4 +82,4 @@ xrEngine.exe -addon_dir "<папка игры>\addons\examples"
 
 ## Where to start
 
-If you are writing your first plugin, start with the page "[Quick start](quick_start/)". The environment for building the engine must already be set up following the section "[Development](../develop/)".
+If you are writing your first plugin, start with the page "[Quick start](quick_start/)". The environment for building the engine must already be set up.

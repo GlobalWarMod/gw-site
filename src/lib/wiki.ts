@@ -4,7 +4,7 @@ import { getCollection } from 'astro:content';
 import { wikiUpdated } from './wikiDates';
 import type { Lang } from '../i18n';
 
-export const SECTIONS = ['addons', 'plugins', 'features', 'develop'] as const;
+export const SECTIONS = ['addons', 'plugins', 'features'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 // the short menu label of an article; section overviews (order 0) use the section title
@@ -23,7 +23,7 @@ async function wikiDocs(lang: Lang) {
 
 export async function wikiStats(lang: Lang = 'ru') {
 	const docs = await wikiDocs(lang);
-	const count: Record<Section, number> = { addons: 0, plugins: 0, features: 0, develop: 0 };
+	const count: Record<Section, number> = { addons: 0, plugins: 0, features: 0 };
 	for (const { id } of docs) {
 		const s = id.split('/')[1] as Section;
 		if (s in count) count[s]++;

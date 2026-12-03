@@ -85,7 +85,7 @@ const features = [
 				<SearchButton placeholder={t(lang, 'home.wiki.search')} />
 			</div>
 			<div class="wiki-sections">
-				{(['addons', 'plugins', 'features', 'develop'] as const).map((s) => (
+				{(['addons', 'plugins', 'features'] as const).map((s) => (
 					<a class="wsec chamfer" href={href(lang, `wiki/${s}/`)}>
 						<div class="top"><h3>{t(lang, `sec.${s}`)}</h3><span class="cnt">{articles(lang, wiki.count[s])}</span></div>
 						<p>{t(lang, `wiki.sec.${s}`)}</p>
