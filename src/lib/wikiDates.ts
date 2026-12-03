@@ -12,7 +12,7 @@ function history(): Map<string, GitInfo> {
 	if (gitMap) return gitMap;
 	gitMap = new Map();
 	try {
-		const out = execFileSync('git', ['-c', 'core.quotepath=off', 'log', '--format=@%cI', '--name-only', '--', 'src/content/docs/wiki'], {
+		const out = execFileSync('git', ['-c', 'core.quotepath=off', 'log', '--format=@%cI', '--name-only', '--', 'src/content/docs/wiki', 'src/content/docs/en/wiki'], {
 			encoding: 'utf-8',
 			maxBuffer: 64 * 1024 * 1024,
 			stdio: ['ignore', 'pipe', 'ignore'],

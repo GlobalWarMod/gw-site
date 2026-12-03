@@ -1,6 +1,6 @@
 ---
 title: "Plugin API: биндеры объектов"
-description: "Биндер — набор колбэков плагина на жизнь каждого онлайн-объекта, чей класс или секция подходят под условие: объект появился на уровне, обновился планировщиком, ушёл в офлайн.…"
+description: "Биндеры плагина: колбэки на спавн, обновление, уход в офлайн и состояние в сейве для каждого онлайн-объекта по классу и маске секции."
 sidebar:
   label: "Биндеры объектов"
   order: 54
@@ -9,7 +9,7 @@ importedUpdated: 2026-11-18
 
 Группа доступна с версии **0.1**.
 
-Биндер — набор колбэков плагина на жизнь каждого онлайн-объекта, чей класс или секция подходят под условие: объект появился на уровне, обновился планировщиком, ушёл в офлайн. Это нативный аналог Lua-биндера (`script_binding` в ltx, `bind_stalker.script`, `motivator_binder` в `xr_motivator.script` с `reinit` / `net_spawn` / `net_destroy` / `update`), но он живёт **рядом** с Lua-биндером, а не вместо него: `script_binding` в конфигах не меняется, Lua-биндер объекта работает как раньше.
+Биндер — набор колбэков плагина на жизнь каждого онлайн-объекта, чей класс или секция подходят под условие: объект появился на уровне, обновился планировщиком, ушёл в офлайн. Это нативный аналог Lua-биндера (`script_binding` в ltx, `bind_stalker.script`, `motivator_binder` в `xr_motivator.script`), но он живёт **рядом** с ним, а не вместо: `script_binding` в конфигах не меняется, Lua-биндер объекта работает как раньше.
 
 C++-плагину на `gwp::Plugin` проще: класс `gwp::Binder` с виртуальными методами `on_reinit` / `on_spawn` / `on_destroy` / `on_update` (и `saves_state` / `on_save` / `on_load` для состояния объекта в сейве) и `bind(class_id, section_mask, binder)` — см. "[Через gwp::Plugin](#через-gwpplugin)". Функции движка ниже описаны как справочник.
 
@@ -96,13 +96,7 @@ typedef struct GwpBinderUpdate
 - Массив `updates` живёт только до возврата из колбэка. Нужно запомнить — копируйте.
 - Объекты, ушедшие в офлайн во время прохода, из пачки удаляются: их `on_destroy` был последним вызовом по этому id.
 - Троттлинг наследуется от Lua-биндера: запись собирается в том же блоке `run_binder` в `CGameObject::shedule_Update`, где вызывается `update` Lua-биндера. Значит, для нативного биндера действуют те же правила: живые объекты рядом с камерой — не чаще `npc_perf_binder_near_interval_ms` (по умолчанию 180 мс) плюс разброс по id; дальние (дальше `npc_perf_binder_far_dist`, 300 м) — не чаще `npc_perf_binder_far_throttle_ms` (450 мс) и только в своей фазе из `npc_perf_binder_far_phases` (6) слотов по `npc_perf_binder_far_interval_ms` (250 мс); мёртвые НПС и монстры — вдобавок к этим интервалам только каждый шестой кадр, а через `npc_perf_long_dead_skip_binder_ms` (5000 мс) после смерти — вообще нет; смарт-террейны — без троттлинга, на каждом `shedule_Update`. Переменные меняются в консоли и `user.ltx`.
-- Интервал, который Lua-биндер просит сам, на нативный биндер **не** действует. Это экспорт движка для Lua-скриптов
-  `game_object:set_binder_interval(ms)`, а не Plugin API. Lua-биндер объекта вызывается не чаще раза в `ms` мс
-  (не больше 10 000; 0 — на каждом обновлении, как по умолчанию; `game_object:binder_interval()` — текущее значение).
-  Сброс — на `net_Spawn`, в сейв не пишется. Пропускается только вызов Lua-биндера: запись `{id, dt_ms}` для нативного
-  биндера, `npc_on_update` и `actor_on_update*` идут как раньше. Так делают простаивающие рестрикторы без секции и
-  кемпы без рассказа (300 мс): `bind_restrictor.script`, `bind_camp.script`. На движке без экспорта они работают
-  по-старому, проверка — `obj.set_binder_interval ~= nil`.
+- Интервал, который Lua-биндер просит сам (`game_object:set_binder_interval(ms)` — экспорт движка для Lua, не Plugin API), на нативный биндер **не** действует: пропускается только вызов Lua-биндера, а запись `{id, dt_ms}`, `npc_on_update` и `actor_on_update*` идут как раньше. Интервал — до 10 000 мс (0 — на каждом обновлении, как по умолчанию), сбрасывается на `net_Spawn`, в сейв не пишется; `game_object:binder_interval()` — текущее значение. Его ставят простаивающие рестрикторы и кемпы (`bind_restrictor.script`, `bind_camp.script`); проверка наличия — `obj.set_binder_interval ~= nil`.
 - `dt_ms` — это `dt` планового обновления объекта, а не интервал между двумя записями: обновления, пропущенные троттлингом, в него не входят.
 
 ## Состояние объекта в сейве
@@ -250,7 +244,7 @@ GwpBinderId binder_register(const GwpPlugin* self, const char* class_id, const c
 | `! [binders] binder_register called outside the main thread, ignored` | вызов не с главного потока |
 | `! [addon:<id>] plugin '<имя>' crashed in binder on_spawn and is stopped, ...` | падение в `on_spawn` при прикреплении к уже онлайн-объектам; плагин остановлен целиком. Внутри `gwp_plugin_init` этой строки нет: плагин не загружается, причина — `crashed in binder on_spawn during gwp_plugin_init` |
 
-При `self == NULL` — тоже `GWP_INVALID_BINDER_ID`, без сообщения.
+При `self == NULL` — тоже `GWP_INVALID_BINDER_ID`; в лог пишется `! [binders] binder_register: self is NULL, refused`.
 
 С ключом `-addon_debug` успешная регистрация пишет `* [plugin:<id>] binder #<N> registered: class '<класс>', mask '<маска>', <K> object(s) online` (`*` вместо незаданного условия).
 
@@ -309,6 +303,7 @@ uint32_t binder_object_count(GwpBinderId binder);
 | длина `class_id` | 8 символов |
 | длина `section_mask` | 64 символа |
 | состояние одного объекта из `on_save` | `GWP_BINDER_SAVE_MAX_SIZE` = 64 КБ; больше — не сохраняется, в логе `! [plugin:<id>] binder #<N> on_save of object <id>: <размер> bytes, more than 65536, not kept` |
+| `on_save` при втором вызове просит больше места, чем назвал в первом | состояние не сохраняется, в логе `! [plugin:<id>] binder #<N> on_save of object <id> asked for <A> bytes, then for <B>: not kept` |
 
 ## Через gwp::Plugin
 
@@ -502,10 +497,12 @@ static void GWP_CALL on_update(void* user, uint32_t count, const GwpBinderUpdate
         ++s->updates[((const GwpBinderUpdate*)record)->id];
 }
 
-GWP_EXPORT GwpResult GWP_CALL gwp_plugin_init(const GwpEngineApi* api, const GwpPlugin* self, GwpPluginDesc* out)
+/* GWP_PLUGIN_INIT - заголовок точки входа gwp_plugin_init; он же экспортирует gwp_plugin_api_built */
+GWP_PLUGIN_INIT
 {
     GwpBinderVTable vtable;
-    if (api == NULL || out == NULL || api->abi_major != GWP_API_VERSION_MAJOR)
+    /* abi_major одного мало (0.1 от 0.2 он не отличает): версию таблицы проверяет GWP_API_FITS */
+    if (!GWP_API_FITS(api, GWP_API_VERSION) || out == NULL)
         return GWP_ERROR_VERSION_MISMATCH;
 
     memset(&g_state, 0, sizeof(g_state));
@@ -574,12 +571,4 @@ GWP_EXPORT GwpResult GWP_CALL gwp_plugin_init(const GwpEngineApi* api, const Gwp
 
 ## Функции группы
 
-| Функция | Поток | Описание |
-|---|---|---|
-| `binder_register(self, class_id, section_mask, vtable, user)` | главный | зарегистрировать биндер; `GWP_INVALID_BINDER_ID` — отказ, причина в логе |
-| `binder_unregister(self, binder)` | главный | снять биндер: `on_save` и `on_destroy` для прикреплённых объектов; `GWP_ERROR_NOT_FOUND` — неизвестный, `GWP_ERROR_ACCESS_DENIED` — чужой |
-| `binder_object_count(binder)` | главный | к скольким онлайн-объектам прикреплён; `0` — неизвестный биндер |
-
-Класс объекта текстом для `class_id` — `object_class_id` из группы "[Игровые объекты](../objects/#object_class_id)". Типы: `GwpBinderId` (`0` = `GWP_INVALID_BINDER_ID`), `GwpBinderVTable`, `GwpBinderUpdate`; константы `GWP_BINDER_VTABLE_MIN_SIZE`, `GWP_BINDER_SAVE_MAX_SIZE`.
-
-Функции — в `GwpEngineApi` после `object_direction`, версия 0.1. Проверка наличия группы: `GWP_API_HAS(api, binder_object_count)`.
+`binder_register`, `binder_unregister` и `binder_object_count` (все — только главный поток) разобраны выше. Класс объекта текстом для `class_id` даёт `object_class_id` — "[Игровые объекты](../objects/#object_class_id)". Типы: `GwpBinderId` (`0` = `GWP_INVALID_BINDER_ID`), `GwpBinderVTable`, `GwpBinderUpdate`; константы `GWP_BINDER_VTABLE_MIN_SIZE`, `GWP_BINDER_SAVE_MAX_SIZE`. Функции лежат в `GwpEngineApi` после `object_direction`, версия 0.1. Проверка наличия группы: `GWP_API_HAS(api, binder_object_count)`.

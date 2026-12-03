@@ -1,6 +1,6 @@
 ---
 title: "Plugin API: сообщения игроку и метки PDA"
-description: "Группа feedback: что плагин сообщает игроку — новости в PDA, сообщение посреди HUD, метки на карте PDA — и перевод строк. Текст игроку всегда передаётся id строки перевода…"
+description: "Группа feedback: что плагин сообщает игроку — новости в PDA, сообщение посреди HUD, метки на карте PDA — и перевод строк. Текст игроку передаётся id строки перевода."
 sidebar:
   label: "Сообщения игроку и метки PDA"
   order: 66
@@ -16,7 +16,7 @@ importedUpdated: 2026-11-18
 | `news_send(self, caption_id, text_id, icon, delay_ms, show_ms)` | главный | новость в PDA актору | `db.actor:give_game_news(...)`, `news_manager.send_tip` |
 | `hud_message(self, static_id, text_id, show_ms)` | главный | текст посреди HUD на время | `SetHudMsg(msg, n)` (`_g.script`) |
 | `hud_message_hide(self, static_id)` | главный | убрать такое сообщение сразу | `hud:RemoveCustomStatic(id)` |
-| `hud_text_set(self, static_id, text_id)` | главный | постоянная надпись на HUD, без таймаута и повторов (П13 плана `addon_api_ideas`) | `hud:AddCustomStatic(id, true)` без `m_endTime` |
+| `hud_text_set(self, static_id, text_id)` | главный | постоянная надпись на HUD, без таймаута и повторов | `hud:AddCustomStatic(id, true)` без `m_endTime` |
 | `hud_text_clear(self, static_id)` | главный | убрать свою постоянную надпись | `hud:RemoveCustomStatic(id)` |
 | `translate(id, out, cap)` | главный | строка по id на текущем языке | `game.translate_string(id)` |
 | `map_spot_add(self, object, spot_type, hint_id)` | главный | метка на карте PDA на объекте | `level.map_add_object_spot(id, type, hint)` |
@@ -92,7 +92,7 @@ GwpResult hud_text_set(const GwpPlugin* self, const char* static_id, const char*
 GwpResult hud_text_clear(const GwpPlugin* self, const char* static_id);
 ```
 
-Добавлены аддитивно (план `addon_api_ideas`, П13): проверка — `GWP_API_HAS(api, hud_text_clear)`.
+Проверка наличия: `GWP_API_HAS(api, hud_text_clear)`.
 
 Тот же «custom static» из `ui_custom_msgs.xml`, но без таймаута: надпись висит, пока плагин её не уберёт. Движок
 помнит надпись сам — повторять вызов по таймеру не нужно, а смена значения — это новый `hud_text_set` в тот же узел

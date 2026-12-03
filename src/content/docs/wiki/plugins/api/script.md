@@ -30,7 +30,7 @@ GwpResult script_call(const GwpPlugin* self, const char* function, uint32_t argc
 | `GWP_ERROR_NOT_FOUND` | такой функции нет (`no such function` в логе) |
 | `GWP_ERROR_CRASHED` | функция выбросила ошибку Lua (текст ошибки — в логе) |
 | `GWP_ERROR_INVALID_STATE` | Lua ещё не запущен (без сообщения) или вложенность глубже 16 (`calls nested too deep`) |
-| `GWP_ERROR_INVALID_ARGUMENT` | `self == NULL`, `function == NULL` или пустое имя, имя длиннее 255 символов; `argc > 64`; значение аргумента не проходит проверку `GwpValue` (`argc > 0` при `argv == NULL`, `reserved != 0`, тип выше `GWP_T_ARRAY`, строка длиннее 1 МиБ, массив за пределами 4096 элементов / 8 уровней, больше 65 536 значений или 16 МиБ строк в одном аргументе) — последние два с сообщением в логе |
+| `GWP_ERROR_INVALID_ARGUMENT` | `self == NULL`, `function == NULL`, пустое имя или имя длиннее 255 символов (без сообщения в логе); `argc > 64` (`too many arguments`); значение аргумента не проходит проверку `GwpValue` (`argc > 0` при `argv == NULL`, `reserved != 0`, тип выше `GWP_T_ARRAY`, строка длиннее 1 МиБ, массив за пределами 4096 элементов / 8 уровней, больше 65 536 значений или 16 МиБ строк в одном аргументе — `an invalid argument value`). Последние два случая пишутся в лог, см. "[Ошибки](#ошибки)" |
 | `GWP_ERROR` | стек Lua не может вырасти под аргументы (`the Lua stack cannot grow`) — практически не встречается |
 | `GWP_ERROR_NOT_MAIN_THREAD` | вызов не с главного потока (`! [script] script_call called outside the main thread, ignored`) |
 
@@ -38,8 +38,7 @@ GwpResult script_call(const GwpPlugin* self, const char* function, uint32_t argc
 
 - `"module.function"` — функция скрипта `module.script`: `"xr_conditions.surge_started"`. Если скрипт ещё не загружен, движок загружает его — тем же путём, что свои вызовы по имени (условия логики, `xr_effects`).
 - `"function"` без точки — глобальная функция, например из `_g.script`: `"IsWounded"`, `"get_object_story_id"`.
-- Найденная функция запоминается по имени, следующие вызовы не ищут её заново. Если после первого вызова скрипт подменит функцию в своей таблице, плагин продолжит звать прежнюю. Промах не запоминается: функцию, объявленную позже (например, в `on_game_start`), следующий вызов найдёт, но каждый вызов несуществующей функции заново ищет её по имени — не зовите такую функцию часто. Запомненное сбрасывается при каждом новом Lua-состоянии: движок перезапускает Lua при новой игре, загрузке сейва и переходе на другой уровень (без ключа `-keep_lua`), и тогда имена разрешаются заново. Счётчик ошибок по функциям сбрасывается там же.
-- Имя длиннее 255 символов отклоняется с `GWP_ERROR_INVALID_ARGUMENT`: буферы разбора имени в движке — по 256 байт.
+- Найденная функция запоминается по имени. Если после первого вызова скрипт подменит функцию в своей таблице, плагин продолжит звать прежнюю. Промах не запоминается: функцию, объявленную позже (например, в `on_game_start`), следующий вызов найдёт, но каждый вызов несуществующей функции заново ищет имя — не зовите такую функцию часто. Запомненное сбрасывается при каждом новом Lua-состоянии: движок перезапускает Lua при новой игре, загрузке сейва и переходе на другой уровень (без ключа `-keep_lua`). Счётчик ошибок по функциям сбрасывается там же.
 
 ## Аргументы и результат
 
@@ -97,7 +96,7 @@ else if (r == GWP_ERROR_CRASHED)
 
 ## Сколько живёт результат
 
-Строка, байты и массив результата (вместе со строками и элементами внутри) — копия в памяти движка, у каждого плагина своя: она действительна **до следующего `script_call` этого же плагина**. Вызовы других плагинов (например, из обработчика события, которое плагин отправил с этим результатом) её не трогают. Копируйте сразу, если нужно дольше: следующий `script_call` того же плагина, в том числе вложенный (Lua-функция вызвала `plugins.call` этого плагина, а он — `script_call`), заменяет копию. Передавать результат дальше в `event_emit` можно: движок сам копирует аргументы перед рассылкой. Аргументы движок переводит в Lua в начале вызова, после возврата они ему не нужны; передать в следующий `script_call` результат предыдущего можно — он переводится в Lua раньше, чем заменяется.
+Строка, байты и массив результата (вместе со вложенными строками и элементами) — копия в памяти движка, у каждого плагина своя. Она действительна **до следующего `script_call` этого же плагина**, в том числе вложенного (Lua-функция вызвала `plugins.call` этого плагина, а он — `script_call`). Вызовы других плагинов её не трогают. Нужно дольше — копируйте сразу. Результат можно передать в `event_emit` (движок копирует аргументы перед рассылкой) и в следующий `script_call` аргументом: он переводится в Lua раньше, чем копия заменяется.
 
 ## Ошибки
 
@@ -133,30 +132,30 @@ Lua-функция, вызванная из плагина, может сама 
 
 ## Пример: gw_npc
 
-Нативный эвалюатор `eva_npc_vs_heli` в `GlobalWar/addons/gw_npc/src/npc_vs_heli.cpp` (см. "[Планировщик НПС](../goap/#пример-gw_npc-и-eva_npc_vs_heli)") проверяет нативно всё, что может: вертолёты онлайн, поля `db.storage`, инфопоршни, врага и опасность. Три условия живут только в Lua — сюжетный id, выброс и ранение — и спрашиваются через `script_call` **только после того, как рядом найден враждебный вертолёт**, то есть почти никогда:
+Нативный эвалюатор `eva_npc_vs_heli` (`GlobalWar/addons/gw_npc/src/npc_vs_heli.cpp`, см. "[Планировщик НПС](../goap/#пример-gw_npc-и-eva_npc_vs_heli)") проверяет нативно всё, что может: вертолёты онлайн, поля `db.storage`, инфопоршни, врага и опасность. Условия, которые живут только в Lua — сюжетный НПС, выброс, ранение, — он спрашивает **в самом конце**, когда рядом уже найден враждебный вертолёт, то есть почти никогда.
+
+Вызовы собраны в классе `LuaFacts` (`GlobalWar/addons/gw_npc/src/lua_facts.cpp`). Ответ о выбросе он помнит на один кадр, о сюжетном НПС — на всё время жизни записи НПС в `db.storage`. Ранение считается нативно по полям `wounded.*`; `IsWounded` через `script_call` зовётся, только если этих полей нет.
 
 ```cpp
-// Ответ Lua "истинно ли": всё, кроме nil и false. Любой код, кроме GWP_OK (NOT_FOUND - нет функции,
-// CRASHED - ошибка Lua), движок уже записал в лог; "нет" - нейтральный ответ для каждого условия, которое
-// спрашивается так.
-bool NpcVsHeli::lua_truthy(const char* function, const GwpValue* argv, uint32_t argc) const
+// Ответ Lua «истинно ли»: всё, кроме nil и false.
+// 1 — да, 0 — нет, -1 — вызов не удался (NOT_FOUND — нет функции, CRASHED — ошибка Lua; движок уже записал её в лог).
+// Что делать с -1, решает вызывающий: для выброса и сюжетного НПС это «да» (осторожный ответ), для IsWounded — «нет».
+int LuaFacts::call_truthy(const char* function, const GwpValue* argv, uint32_t argc) const
 {
     GwpValue result{};
     if (m_api->script_call(m_self, function, argc, argv, &result) != GWP_OK)
-        return false;
-    return result.type != GWP_T_NIL && !(result.type == GWP_T_BOOL && !result.u.b);
+        return -1;
+    return result.type != GWP_T_NIL && !(result.type == GWP_T_BOOL && !result.u.b) ? 1 : 0;
 }
 
-// ...в конце compute, после всех нативных проверок:
-const GwpValue id_arg = gwp::Value::number(npc);     // get_object_story_id ждёт число id
-const GwpValue object_arg = gwp::Value::object(npc); // IsWounded ждёт game_object
-if (!m_api->info_has(npc, "npcx_is_companion") && lua_truthy("get_object_story_id", &id_arg, 1))
-    return false;
-if (lua_truthy("xr_conditions.surge_started", nullptr, 0))
-    return false;
-if (lua_truthy("IsWounded", &object_arg, 1))
-    return false;
-return true;
+// Выброс: функция без аргументов.
+const int surge = call_truthy("xr_conditions.surge_started", nullptr, 0);
+// Сюжетный НПС: get_object_story_id ждёт число id.
+const GwpValue id_arg = gwp::Value::number(npc);
+const int story = call_truthy("get_object_story_id", &id_arg, 1);
+// Ранен ли НПС: _g.IsWounded ждёт game_object.
+const GwpValue object_arg = gwp::Value::object(npc);
+const bool wounded = call_truthy("IsWounded", &object_arg, 1) > 0;
 ```
 
 В Lua-версии эти три проверки идут первыми и выполняются при каждом промахе кэша; в нативной — только в редкой ветке, где ответ может стать «да».
@@ -391,6 +390,8 @@ end
 | `addons.tasks.progress` | `task_id`, `objective` | прогресс цели текущей выдачи (`NUMBER`; `0` — нет выдачи или цели). `count` и `done` — второе и третье значения, плагину не приходят: выполненность — `status` / событие, `count` знает `def` |
 | `addons.tasks.list_by` | `owner` (`STRING` или `NIL` — любой аддон), `status` (`STRING` или `NIL` — любой) | массив id заданий (`GWP_T_ARRAY` строк) |
 | `addons.tasks.is_available` | `task_id` | `BOOL` (причина — второе значение, не приходит) |
+| `addons.tasks.is_registered`, `addons.tasks.is_ready` | `task_id` | `BOOL` |
+| `addons.tasks.objective_ids` | `task_id`, `stage` (id или номер этапа; `NIL` — текущий) | массив id целей этапа (`GWP_T_ARRAY` строк); `NIL` — задание не активно или такого этапа нет |
 | `addons.tasks.add_progress`, `addons.tasks.set_progress` | `task_id`, `objective`, `n` | новый прогресс \| `NIL` (задание не активно, нет цели) |
 | `addons.tasks.complete_objective`, `addons.tasks.reset_objective` | `task_id`, `objective` (у `reset_objective` третий — `keep_progress`) | `BOOL` |
 | `addons.tasks.remove_objective`, `addons.tasks.has_objective` | `task_id`, `objective` | `BOOL` |

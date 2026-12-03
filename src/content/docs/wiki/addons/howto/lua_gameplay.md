@@ -7,7 +7,7 @@ sidebar:
 importedUpdated: 2026-11-20
 ---
 
-Короткие ответы про Lua-часть аддона: точка входа, хуки на функции базы, условия и эффекты логики, бинды, биндеры, задания. События, таймеры, сейв и отладка — "[Как сделать: события, таймеры, сейв и отладка](../lua_events/)". Сквозной рабочий образец — аддон [`gwd_quests`](https://github.com/Global-War-Addons/gwd_quests) (`addons_gwd\gwd_quests`): пример квестов в аддонах.
+События, таймеры, сейв и отладка — "[Как сделать: события, таймеры, сейв и отладка](../lua_events/)". Сквозной рабочий образец — аддон [`gwd_quests`](https://github.com/Global-War-Addons/gwd_quests) (`addons_gwd\gwd_quests`): пример квестов в аддонах.
 
 ## Как сделать минимальный Lua-аддон?
 
@@ -212,12 +212,12 @@ function on_load(ctx)
   if not ok then
     -- why: "bad name", "exists" (команда движка или плагина), "owner",
     -- "limit", "no console", "not supported" (старый движок)
-    utils.warn("[addon:my_mech] my_mech_heal is not registered: %s", why)
+    utils.warn("[addon:my_mech] my_mech_count is not registered: %s", why)
   end
 end
 ```
 
-- Имя — `a-z 0-9 _`, 2–63 символа, начинайте с `<id аддона>_`. Команду движка или плагина заменить нельзя.
+- Имя — `a-z 0-9 _`, 2–63 символа, первая — буква или `_`; начинайте с `<id аддона>_`. Команду движка или плагина заменить нельзя.
 - `addon_reload <id>` снимает команды аддона, новый `on_load` регистрирует их снова.
 - Ошибка Lua в `fn` — строка `! [addon:<id>] console command '<имя>' failed:` со стеком; игра идёт дальше.
 - Свои консольные переменные (значения в `appdata\plugins.ltx`) может объявить только нативный плагин аддона.

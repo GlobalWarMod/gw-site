@@ -15,112 +15,113 @@ importedUpdated: 2026-11-18
 
 ## Что это и чего тут нет
 
-В плане (`plans/lua_to_cpp/02-npc-lua-capabilities-inventory.md` §7.1, `08-wave-w0-native-npc-foundation.md` §5.4) поля записи делились на три уровня: T1 — нативные поля плагина-владельца, T2 — Lua-поля с зеркалом только на чтение, T3 — только Lua. Реализация волны W0 проще: **один список зеркалируемых полей** без разделения на уровни, зеркало **симметричное** (запись из Lua копируется в движок; запись плагина копируется в движок и в Lua-таблицу), и **снимка для рабочих потоков пока нет** — все функции группы вызываются только с главного потока, как и остальной Plugin API. Разделение по владельцам осталось правилом, а не механизмом (см. "[Запись](#запись)").
+Список полей один, зеркало **симметричное**: запись из Lua копируется в движок; запись плагина попадает и в движок, и в Lua-таблицу. Снимка для рабочих потоков нет: все функции группы вызываются только с главного потока. Разделение полей по владельцам — правило, а не механизм (см. "[Запись](#запись)").
 
 Движковая сторона — `xray-16/src/xrGame/addon_storage.cpp`, Lua-сторона — `GlobalWar/gamedata/scripts/npc_storage_bridge.script`.
 
 ## Зеркалируемые поля
 
-Список `kKeys` в `addon_storage.cpp`; Lua-мост берёт тот же список из `_gw_internal.npc_storage.keys()`. Плагин обращается к полю по индексу в этом списке, а индекс получает по имени во время работы (`storage_key_index`), поэтому новое поле ничего не меняет для собранных плагинов. Поля задают скрипты мода, и список вне гарантии ABI (см. "[Что вне гарантии ABI](../versioning/#что-вне-гарантии-abi)"): у удалённого или переименованного поля `storage_key_index` возвращает `-1`, поэтому плагин проверяет индекс и без поля отключает то, что от него зависит. Поле вида `sub.field` лежит в подтаблице схемы `db.storage[id].sub`. Сейчас в списке 109 полей.
+Список `kKeys` в `addon_storage.cpp`; Lua-мост берёт тот же список из `_gw_internal.npc_storage.keys()`. Плагин обращается к полю по индексу в этом списке, а индекс получает по имени во время работы (`storage_key_index`), поэтому новое поле ничего не меняет для собранных плагинов. Поля задают скрипты мода, и список вне гарантии ABI (см. "[Что вне гарантии ABI](../versioning/#что-вне-гарантии-abi)"): у удалённого или переименованного поля `storage_key_index` возвращает `-1`, поэтому плагин проверяет индекс и без поля отключает то, что от него зависит. Поле вида `sub.field` лежит в подтаблице схемы `db.storage[id].sub`. Сейчас в списке 110 полей.
 
-Кто пишет поле — по скриптам GlobalWar на момент написания страницы (строки — для ориентира, они уезжают при правках). Тип — тот, что скрипты туда кладут; поле, которое скрипт ещё не выставил или обнулил, читается как `GWP_T_NIL`.
+Кто пишет поле — по скриптам GlobalWar на момент написания страницы. Тип — тот, что скрипты туда кладут; поле, которое скрипт ещё не выставил или обнулил, читается как `GWP_T_NIL`.
 
 Поля самой записи:
 
 | Поле | Тип | Что это | Кто пишет |
 |---|---|---|---|
-| `active_scheme` | string | активная схема логики (`walker`, `camper`, ...) | `xr_logic.script` (`:234`), `axr_logic.script`, `xr_effects.script` |
+| `active_scheme` | string | активная схема логики (`walker`, `camper`, ...) | `xr_logic.script`, `axr_logic.script`, `xr_effects.script` |
 | `active_section` | string | активная секция логики | `xr_logic.script`, `axr_logic.script` |
-| `section_logic` | string | секция `[logic]` объекта | `xr_logic.script`, `axr_logic.script` (`:21`), `xr_effects.script` |
-| `gulag_name` | string | префикс работы смарт-террейна (`job.prefix_name`) | `xr_logic.script` (`:82`) |
-| `stype` | number | тип скриптового объекта: `modules.stype_stalker` (0), `stype_mobile` (1), ... | `xr_logic.script` (`:84`) |
-| `activation_time` | number | `time_global()` включения секции | `xr_logic.script` (`:163`, `:166`, `:1255`) |
-| `enemy_id` | number | id врага, выбранного скриптом | `xr_combat_ignore.script` (`:149`), `heli_combat.script` |
-| `danger_flag` | bool | результат скриптовой оценки опасности | `xr_danger.script` (`:641`, `:654`, `:1334`) |
-| `heli_enemy_flag` | bool | объект — цель вертолёта (`true` или `nil`) | `bind_heli.script` (`:216`), `heli_combat.script`, `axr_radio_in_heli.script`, `axr_companions.script`, `xr_motivator.script` |
-| `death_by_id` | number | id убийцы | `xr_motivator.script` (`:514`), `bind_monster.script` (`:228`) |
-| `script_combat_type` | string | тип скриптового боя (`camper`, `monolith`, `zombied`, ...) или `nil` | `xr_combat.script` (`:23`) |
-| `__update_lane` | string | полоса обновления биндера: `near` / `far` | `xr_motivator.script` (`:614`) |
-| `victim_surrender` | number | id того, кому объект сдался, или `MAX_COUNT_ID_SIZE` | `xrs_kill_wounded.script` (`:73`, `:77`, `:357`, `:360`), `xr_wounded.script` (`:128`) |
+| `section_logic` | string | секция `[logic]` объекта | `xr_logic.script`, `axr_logic.script`, `xr_effects.script` |
+| `gulag_name` | string | префикс работы смарт-террейна (`job.prefix_name`) | `xr_logic.script` |
+| `stype` | number | тип скриптового объекта: `modules.stype_stalker` (0), `stype_mobile` (1), ... | `xr_logic.script` |
+| `activation_time` | number | `time_global()` включения секции | `xr_logic.script` |
+| `enemy_id` | number | id врага, выбранного скриптом | `xr_combat_ignore.script`, `heli_combat.script` |
+| `danger_flag` | bool | результат скриптовой оценки опасности | `xr_danger.script` |
+| `heli_enemy_flag` | bool | объект — цель вертолёта (`true` или `nil`) | `bind_heli.script`, `heli_combat.script`, `axr_radio_in_heli.script`, `axr_companions.script`, `xr_motivator.script` |
+| `death_by_id` | number | id убийцы | `xr_motivator.script`, `bind_monster.script` |
+| `script_combat_type` | string | тип скриптового боя (`camper`, `monolith`, `zombied`, ...) или `nil` | `xr_combat.script` |
+| `__update_lane` | string | полоса обновления биндера: `near` / `far` | `xr_motivator.script` |
+| `victim_surrender` | number | id того, кому объект сдался, или `MAX_COUNT_ID_SIZE` | `xrs_kill_wounded.script`, `xr_wounded.script` |
 | `corpse_already_selected` | number | id НПС, который выбрал этот труп; снимается, когда он обыскал труп, вышел из действия обыска, сменил секцию логики, погиб, ушёл в офлайн или у него выключен обыск (`release_corpse_booking`) | `xr_corpse_detection.script` (`try_commit_nearest`, `native_commit`) |
-| `wounded_already_selected` | number | id НПС, который идёт помогать этому раненому | `xr_help_wounded.script` (`:153`, `:280`) |
-| `rx_dont_shoot` | bool | запрет стрельбы из `rx_ff` | `rx_ff.script` (`:70`) |
+| `wounded_already_selected` | number | id НПС, который идёт помогать этому раненому | `xr_help_wounded.script` |
+| `rx_dont_shoot` | bool | запрет стрельбы из `rx_ff` | `rx_ff.script` |
 | `plugin_note` | любой скаляр | **зарезервировано для плагинов**: скаляр, который плагин передаёт в Lua; ни один скрипт его не пишет | плагины |
-| `panicked` | bool | НПС бежит в панике (`true` или `nil`); читают `axr_npc_vs_heli.script`, `rx_ff.script` | `axr_stalker_panic.script` (`:273`, `:479`) |
-| `heli_dead` | bool | вертолёт сбит (`true` или `nil`): обломки остаются онлайн, а из `db.heli` он уже убран; по этому полю нативные эвалюаторы `gw_npc` убирают его из своего списка вертолётов | `bind_heli.script`, `heli_die` (`:293`) |
+| `panicked` | bool | НПС бежит в панике (`true` или `nil`); читают `axr_npc_vs_heli.script`, `rx_ff.script` | `axr_stalker_panic.script` |
+| `heli_dead` | bool | вертолёт сбит (`true` или `nil`): обломки остаются онлайн, а из `db.heli` он уже убран; по этому полю нативные эвалюаторы `gw_npc` убирают его из своего списка вертолётов | `bind_heli.script`, `heli_die` |
 
 Подтаблицы схем (их читают нативные эвалюаторы `gw_npc`):
 
 | Поле | Тип | Кто пишет |
 |---|---|---|
-| `meet.meet_set` | bool | `xr_meet.script` (`:850`) |
-| `meet.gtfo` | bool | `xr_meet.script` (`:87`) |
-| `meet.dtimer` | number | `xr_meet.script` (`:84`) |
-| `meet.commander_threat` | bool | `xr_meet.script` (`:100`) |
-| `danger.danger_time` | number | `xr_danger.script` (`:627`) |
-| `danger.inertion` | number | `xr_danger.script` (`:628`) |
-| `danger.type` | number | `xr_danger.script` (`:629`) |
+| `meet.meet_set` | bool | `xr_meet.script` |
+| `meet.gtfo` | bool | `xr_meet.script` |
+| `meet.dtimer` | number | `xr_meet.script` |
+| `meet.commander_threat` | bool | `xr_meet.script` |
+| `danger.danger_time` | number | `xr_danger.script` |
+| `danger.inertion` | number | `xr_danger.script` |
+| `danger.type` | number | `xr_danger.script` |
 | `help_wounded.selected_id` | number | `xr_help_wounded.script` |
-| `gather_items.selected_id` | number | `xr_gather_items.script` (`:227`) |
-| `corpse_detection.selected_corpse_id` | number | `xr_corpse_detection.script` (`:343`) |
-| `kill_wounded.selected_id` | number | `xrs_kill_wounded.script` (`:173`) |
-| `turn_on_campfire.selected_id` | number | `axr_turn_on_campfire.script` (`:132`) |
-| `overrides.min_post_combat_time` | number | `xr_logic.script`, `cfg_get_overrides` (`:1009`, `:1011`) |
-| `overrides.max_post_combat_time` | number | `xr_logic.script`, `cfg_get_overrides` (`:1009`, `:1011`) |
-| `smartcover.cover_name` | string | `xr_smartcover.script`, `set_scheme` (`:284`, `:294`); читает `state_mgr_smartcover.script` |
-| `smartcover.loophole_name` | string | `xr_smartcover.script`, `set_scheme` (`:297`) |
-| `combat.enabled` | bool | схема боя включена для НПС: `xr_combat.script`, `setup_generic_scheme` (`:86`) и `disable_scheme` (`:122`) |
-| `wounded.wound_state` | string | состояние ранения схемы `xr_wounded`, `"nil"` — не ранен: `xr_wounded.script`, `Cwound_manager:update` (`:193`), его зовёт `update_wound_state` из биндера |
-| `wounded.wound_fight` | string | дерётся ли раненый НПС: `"true"` / `"false"`; там же (`:194`) |
-| `wounded.wounded_set` | bool | схема `xr_wounded` включена для НПС (`true` или `nil`): `xr_wounded.script` (`:470`) |
-| `combat.script_combat_type` | string | тип боя, который выбрала схема `xr_combat` (его читает `evaluator_check_combat`; поле записи `script_combat_type` пишет ещё и `set_combat_type` из `overrides` активной секции): `xr_combat.script` (`:25`) |
-| `danger.danger_result` | bool | ответ проверки опасности, который читают эвалюаторы опасности: `xr_danger.script`, `update_danger` из биндера (`:1297`) |
-| `danger.script_danger_result` | bool | ответ проверки скриптовой опасности: там же (`:1305`) |
-| `meet.commander_threat_active` | bool | итог проверки угрозы командиру за проход (`true` или `nil`): `xr_meet.script`, `update_contact` из биндера (`:489`, `:538`) |
-| `meet.contact_distance` | number | дистанция контакта для эвалюатора `meet_contact`: `xr_meet.script`, `Cmeet_manager:sync_distance` (`:243`) |
-| `rx_ff.__result` | bool | ответ `eva_dont_shoot` (не стрелять: свой на линии огня): `rx_ff.script`, `update_dont_shoot` из биндера (`:201`) |
-| `rx_ff.__enemy_id` | number | враг, для которого посчитан `rx_ff.__result`: там же (`:198`) |
-| `corpse_detection.analse_mode` | string | `"true"` / `"false"` из condlist схемы: `xr_corpse_detection.script`, `update_scan` из биндера (`:521`) |
-| `corpse_detection.enabled` | string | `"true"` / `"false"` из condlist схемы: там же (`:522`) |
-| `corpse_detection.cstackprevent` | bool | защита сканера трупов от повторного входа (`true` или `nil`): `xr_corpse_detection.script`, `scan_corpse` (`:414`, `:421`) |
-| `gather_items.items_enabled` | string | `"true"` / `"false"` из condlist схемы: `xr_gather_items.script`, `update_scan` из биндера (`:448`) |
-| `gather_items.cstackprevent` | bool | защита сканера предметов от повторного входа (`true` или `nil`): `xr_gather_items.script`, `scan_item` (`:293`, `:304`) |
-| `help_wounded.help_wounded_enabled` | string или bool | значение `help_wounded_enabled` из секции логики, `true`, если его нет: `xr_help_wounded.script`, `reset_generic_scheme` (`:480`) |
-| `danger.__danger_eval_expire` | number | до какого `time_global()` (мс) свеж `danger.danger_result`: время пересчёта + `npc_perf_danger_eval_ttl_ms` (по умолчанию 150). Биндер пересчитывает раз в ~180–1500 мс, поэтому эвалюатор опасности (Lua и нативный), увидев истёкший срок или `nil`, сам зовёт `update_danger` (нативный — `xr_danger.update_danger_for` через `script_call`) и читает ответ заново: `xr_danger.script`, `update_danger` (`:1298`) |
-| `danger.__script_danger_eval_expire` | number | то же для `danger.script_danger_result`, TTL — `npc_perf_script_danger_eval_ttl_ms`: там же (`:1306`) |
-| `post_combat_wait.timer` | number или nil | таймер ожидания после боя: `post_combat_idle.script` (`__init`, `update_combat_enemy`, `arm_post_combat_timer`) (W2-7) |
-| `post_combat_wait.anim_active` | bool | идёт анимация ожидания после боя: `action_post_combat_wait` (`initialize` / `finalize`) (W2-7) |
-| `abuse.abused_until` | number | до какого `time_global()` (мс) НПС считает, что актор его достаёт: `CAbuseManager:addAbuse` / `clearAbuse` (W2-7) |
-| `camper.radius` | number | радиус схемы кемпера: `xr_camper.script`, `set_scheme` (W2-7) |
-| `camper.locked` | bool | защёлка ближнего боя кемпера: `xr_camper.script` (W2-7) |
-| `patrol.patrol_commander` | bool | НПС командует своим патрулём: `xr_patrol.script` (W2-7) |
-| `animpoint.am_i_reached` | bool | НПС дошёл до анимационной точки: `xr_animpoint.script` (W2-7) |
-| `animpoint.reach_distance` | number | квадрат расстояния, с которого точка считается достигнутой (W2-7) |
-| `animpoint.point_x` | number | позиция анимационной точки (`calculate_position`), X (W2-7) |
-| `animpoint.point_y` | number | то же, Y (W2-7) |
-| `animpoint.point_z` | number | то же, Z (W2-7) |
-| `animpoint.current_action` | string или nil | текущее действие на анимационной точке (W2-7) |
-| `facer.target_id` | number или false | цель схемы фейсера, зеркало pstor `facer_target`: `xrs_facer.script` (W2-7) |
-| `facer.check_time` | number | время следующей проверки фейсера (W2-7) |
-| `facer.abtime` | number | время ответного удара фейсера (W2-7) |
-| `fight_from_cover.fight_from_point` | number или false | точка боя из укрытия, зеркало pstor `fight_from_point` (W2-7) |
-| `kill_wounded.scan_enabled` | bool | схема добивания включена для НПС: `xrs_kill_wounded.script` (W3-5.4, читают нативные сканеры) |
-| `help_wounded.scan_enabled` | bool | схема помощи раненым включена для НПС: `xr_help_wounded.script` (W3-5.4) |
-| `wounded.not_for_help` | bool | этому раненому никто не помогает: `xr_wounded.script` (W3-5.4) |
-| `kill_wounded.vertex_id` | number | вершина выбранной жертвы добивания: `xrs_kill_wounded.script` (W3-5.4) |
-| `kill_wounded.timer` | number | `time_global()` (мс) выбора жертвы: `xrs_kill_wounded.script` (W3-5.4) |
-| `wounded.__hp_gate` | number или false | наибольший из первых порогов таблиц `hp_state`, `hp_fight`, `hp_victim` (`xr_wounded.hp_gate_of`, в шкале ×100), `false` — все три пусты; пишет `xr_wounded.init_wounded` раз за секцию, читает нативный `gw_npc_input_wounded` (W3-5.3) |
-| `wounded.__psy_gate` | number или false | то же для `psy_state` (W3-5.3) |
-| `meet.__last_update` | number | `time_global()` (мс) последнего `update` менеджера встречи; пишет `Cmeet_manager:update` (`xr_meet.script`, кто бы его ни вызвал), читает нативный `gw_npc_input_meet` — свежий маркер разрешает пропустить догоняющий вызов (W3-5) |
-| `state_target` | string | целевое состояние нативного менеджера состояний (`gw_npc`, W1-5): единственный писатель — нативный `StateManager::set_state` (при каждом переключении; начальное `"idle"` — при создании менеджера), читает Lua-прокладка `state_mgr_native.script` как `shim.target_state` (у прокладки больше нет своего поля — нативный экшен `act_state_mgr_to_idle` главного планировщика переключает состояние без захода в Lua) и будущие нативные читатели через `storage_get` |
-| `wounded.enable_talk` | bool | разговор с раненым разрешён конфигом секции `wounded` (`nil` — конфиг не записан, скрипт читает его как ложь): `xr_wounded.script`, `init_wounded` (`:460`, `:474`); читает нативный usability-вход `gw_npc` — ветка «раненый дружественен актору» сама делает `enable/disable_talk`, без захода в Lua (W3-5) |
-| `meet.use` | string | эффективное значение `use` менеджера встречи (`"true"` / `"false"` / `"self"` или `nil`), разобранный кондлист живёт в `meet.use_cfg`: `xr_meet.script`, `Cmeet_manager:update` (`:420`, рядом с собственным полем менеджера); под разговорный «хвост» нативного usability-входа (W3-5) |
-| `animpoint.point_gen` | number | поколение точки анимации: `+1` при каждом `xr_animpoint:calculate_position`; нативные экшены анимточки (W5-2) перечитывают направление точки по его смене |
+| `gather_items.selected_id` | number | `xr_gather_items.script` |
+| `corpse_detection.selected_corpse_id` | number | `xr_corpse_detection.script` |
+| `kill_wounded.selected_id` | number | `xrs_kill_wounded.script` |
+| `turn_on_campfire.selected_id` | number | `axr_turn_on_campfire.script` |
+| `overrides.min_post_combat_time` | number | `xr_logic.script`, `cfg_get_overrides` |
+| `overrides.max_post_combat_time` | number | `xr_logic.script`, `cfg_get_overrides` |
+| `smartcover.cover_name` | string | `xr_smartcover.script`, `set_scheme`; читает `state_mgr_smartcover.script` |
+| `smartcover.loophole_name` | string | `xr_smartcover.script`, `set_scheme` |
+| `combat.enabled` | bool | схема боя включена для НПС: `xr_combat.script`, `setup_generic_scheme` и `disable_scheme` |
+| `wounded.wound_state` | string | состояние ранения схемы `xr_wounded`, `"nil"` — не ранен: `xr_wounded.script`, `Cwound_manager:update`, его зовёт `update_wound_state` из биндера |
+| `wounded.wound_fight` | string | дерётся ли раненый НПС: `"true"` / `"false"`; там же |
+| `wounded.wounded_set` | bool | схема `xr_wounded` включена для НПС (`true` или `nil`): `xr_wounded.script` |
+| `combat.script_combat_type` | string | тип боя, который выбрала схема `xr_combat` (его читает `evaluator_check_combat`; поле записи `script_combat_type` пишет ещё и `set_combat_type` из `overrides` активной секции): `xr_combat.script` |
+| `danger.danger_result` | bool | ответ проверки опасности, который читают эвалюаторы опасности: `xr_danger.script`, `update_danger` из биндера |
+| `danger.script_danger_result` | bool | ответ проверки скриптовой опасности: там же |
+| `meet.commander_threat_active` | bool | итог проверки угрозы командиру за проход (`true` или `nil`): `xr_meet.script`, `update_contact` из биндера |
+| `meet.contact_distance` | number | дистанция контакта для эвалюатора `meet_contact`: `xr_meet.script`, `Cmeet_manager:sync_distance` |
+| `rx_ff.__result` | bool | ответ `eva_dont_shoot` (не стрелять: свой на линии огня): `rx_ff.script`, `update_dont_shoot` из биндера |
+| `rx_ff.__enemy_id` | number | враг, для которого посчитан `rx_ff.__result`: там же |
+| `corpse_detection.analse_mode` | string | `"true"` / `"false"` из condlist схемы: `xr_corpse_detection.script`, `update_scan` из биндера |
+| `corpse_detection.enabled` | string | `"true"` / `"false"` из condlist схемы: там же |
+| `corpse_detection.cstackprevent` | bool | защита сканера трупов от повторного входа (`true` или `nil`): `xr_corpse_detection.script`, `scan_corpse` |
+| `gather_items.items_enabled` | string | `"true"` / `"false"` из condlist схемы: `xr_gather_items.script`, `update_scan` из биндера |
+| `gather_items.cstackprevent` | bool | защита сканера предметов от повторного входа (`true` или `nil`): `xr_gather_items.script`, `scan_item` |
+| `help_wounded.help_wounded_enabled` | string или bool | значение `help_wounded_enabled` из секции логики, `true`, если его нет: `xr_help_wounded.script`, `reset_generic_scheme` |
+| `danger.__danger_eval_expire` | number | до какого `time_global()` (мс) свеж `danger.danger_result`: время пересчёта + `npc_perf_danger_eval_ttl_ms` (по умолчанию 150). Биндер пересчитывает раз в ~180–1500 мс, поэтому эвалюатор опасности (Lua и нативный), увидев истёкший срок или `nil`, сам зовёт `update_danger` (нативный — `xr_danger.update_danger_for` через `script_call`) и читает ответ заново: `xr_danger.script`, `update_danger` |
+| `danger.__script_danger_eval_expire` | number | то же для `danger.script_danger_result`, TTL — `npc_perf_script_danger_eval_ttl_ms`: там же |
+| `post_combat_wait.timer` | number или nil | таймер ожидания после боя: `post_combat_idle.script` (`__init`, `update_combat_enemy`, `arm_post_combat_timer`) |
+| `post_combat_wait.anim_active` | bool | идёт анимация ожидания после боя: `action_post_combat_wait` (`initialize` / `finalize`) |
+| `abuse.abused_until` | number | до какого `time_global()` (мс) НПС считает, что актор его достаёт: `CAbuseManager:addAbuse` / `clearAbuse` |
+| `camper.radius` | number | радиус схемы кемпера: `xr_camper.script`, `set_scheme` |
+| `camper.locked` | bool | защёлка ближнего боя кемпера: `xr_camper.script` |
+| `patrol.patrol_commander` | bool | НПС командует своим патрулём: `xr_patrol.script` |
+| `animpoint.am_i_reached` | bool | НПС дошёл до анимационной точки: `xr_animpoint.script` |
+| `animpoint.reach_distance` | number | квадрат расстояния, с которого точка считается достигнутой |
+| `animpoint.point_x` | number | позиция анимационной точки (`calculate_position`), X |
+| `animpoint.point_y` | number | то же, Y |
+| `animpoint.point_z` | number | то же, Z |
+| `animpoint.current_action` | string или nil | текущее действие на анимационной точке |
+| `facer.target_id` | number или false | цель схемы фейсера, зеркало pstor `facer_target`: `xrs_facer.script` |
+| `facer.check_time` | number | время следующей проверки фейсера |
+| `facer.abtime` | number | время ответного удара фейсера |
+| `fight_from_cover.fight_from_point` | number или false | точка боя из укрытия, зеркало pstor `fight_from_point` |
+| `kill_wounded.scan_enabled` | bool | схема добивания включена для НПС: `xrs_kill_wounded.script` (читают нативные сканеры) |
+| `help_wounded.scan_enabled` | bool | схема помощи раненым включена для НПС: `xr_help_wounded.script` |
+| `wounded.not_for_help` | bool | этому раненому никто не помогает: `xr_wounded.script` |
+| `kill_wounded.vertex_id` | number | вершина выбранной жертвы добивания: `xrs_kill_wounded.script` |
+| `kill_wounded.timer` | number | `time_global()` (мс) выбора жертвы: `xrs_kill_wounded.script` |
+| `wounded.__hp_gate` | number или false | наибольший из первых порогов таблиц `hp_state`, `hp_fight`, `hp_victim` (`xr_wounded.hp_gate_of`, в шкале ×100), `false` — все три пусты; пишет `xr_wounded.init_wounded` раз за секцию, читает нативный `gw_npc_input_wounded` |
+| `wounded.__psy_gate` | number или false | то же для `psy_state` |
+| `meet.__last_update` | number | `time_global()` (мс) последнего `update` менеджера встречи; пишет `Cmeet_manager:update` (`xr_meet.script`, кто бы его ни вызвал), читает нативный `gw_npc_input_meet` — свежий маркер разрешает пропустить догоняющий вызов |
+| `state_target` | string | целевое состояние нативного менеджера состояний (`gw_npc`): единственный писатель — нативный `StateManager::set_state` (при каждом переключении; начальное `"idle"` — при создании менеджера), читает Lua-прокладка `state_mgr_native.script` как `shim.target_state` (у прокладки больше нет своего поля — нативный экшен `act_state_mgr_to_idle` главного планировщика переключает состояние без захода в Lua) и будущие нативные читатели через `storage_get` |
+| `state_mgr_skip_until` | number или nil | `time_global()` (мс), до которого последний проход нативного менеджера состояний (`gw_npc`) был холостым и его можно не повторять; `0` / `nil` — звать каждый раз. Пишет только нативный `StateManager::update` (у НПС с Lua-менеджером поля нет), читает `xr_motivator.script` (`native_medium_skip`) |
+| `wounded.enable_talk` | bool | разговор с раненым разрешён конфигом секции `wounded` (`nil` — конфиг не записан, скрипт читает его как ложь): `xr_wounded.script`, `init_wounded`; читает нативный usability-вход `gw_npc` — ветка «раненый дружественен актору» сама делает `enable/disable_talk`, без захода в Lua |
+| `meet.use` | string | эффективное значение `use` менеджера встречи (`"true"` / `"false"` / `"self"` или `nil`), разобранный кондлист живёт в `meet.use_cfg`: `xr_meet.script`, `Cmeet_manager:update` (рядом с собственным полем менеджера); под разговорный «хвост» нативного usability-входа |
+| `animpoint.point_gen` | number | поколение точки анимации: `+1` при каждом `xr_animpoint:calculate_position`; нативные экшены анимточки перечитывают направление точки по его смене |
 | `animpoint.started` | bool | флаг `started` объекта анимточки, пишут `animpoint:start` / `:stop` рядом со своим полем; нативный шаг анимточки зовёт `start` только пока он не взведён |
-| `danger.last_danger_type`, `danger.last_danger_time`, `danger.last_danger_object_id`, `danger.last_eval_time`, `danger.last_eval_result`, `danger.last_script_candidate` | number / bool | снимок оценки `eval_danger` плоскими полями (вместо подтаблицы `__danger_snapshot`): тип, время и объект опасности (`0` — объекта нет), время оценки (`time_global`, мс), её ответ и «может быть скриптовой опасностью»; пишут `xr_danger.update_danger_snapshot` и нативный `eval_danger` (план 20, этап 2) |
-| `danger.last_script_danger_type`, `danger.last_script_danger_time`, `danger.last_script_danger_object_id`, `danger.last_script_eval_time`, `danger.last_script_eval_result` | number / bool | окно повтора 150 мс `eval_script_danger_inner` (план 20, этап 3) |
+| `danger.last_danger_type`, `danger.last_danger_time`, `danger.last_danger_object_id`, `danger.last_eval_time`, `danger.last_eval_result`, `danger.last_script_candidate` | number / bool | снимок оценки `eval_danger` плоскими полями (вместо подтаблицы `__danger_snapshot`): тип, время и объект опасности (`0` — объекта нет), время оценки (`time_global`, мс), её ответ и «может быть скриптовой опасностью»; пишут `xr_danger.update_danger_snapshot` и нативный `eval_danger` |
+| `danger.last_script_danger_type`, `danger.last_script_danger_time`, `danger.last_script_danger_object_id`, `danger.last_script_eval_time`, `danger.last_script_eval_result` | number / bool | окно повтора 150 мс `eval_script_danger_inner` |
 | `script_danger.danger_time`, `script_danger.danger_inertion`, `script_danger.who_id`, `script_danger.pos_x`, `script_danger.pos_y`, `script_danger.pos_z` | number | взведённая скриптовая опасность НПС (таблица модуля `xr_danger.script_danger[id]`, зеркалируется в подтаблицу `db.storage[id].script_danger`): время взвода (`nil` — не взведена), инерция в мс, кто, позиция (`pos_x = nil` — без позиции); пишет только `xr_danger.set_script_danger`: нативные обработчики хита и звука фильтруют события и для взвода зовут её (модульную таблицу читает экшен `action_danger_scripted`, а подтаблицу умеет создать только Lua); натив только читает |
-| `monster_kick`, `monster_enemy_release`, `monster_follow_mode`, `monster_follow_x` / `_y` / `_z`, `monster_follow_lvid`, `monster_follow_gvid`, `monster_follow_squad` | bool / string / number | compute-часть `bind_monster.script` (контракт в самом файле): можно ли пнуть монстра (раз за жизнь), есть ли враг (движок забирает управление), режим следования за командиром (`"none"` / `"release"` / `"teleport"` / `"walk"` / `"run"`), целевая позиция и для телепорта вершины и отряд (`nil` — позиции нет); пишет нативный биндер монстров (A4, план 16), читает Lua `apply_*` |
+| `monster_kick`, `monster_enemy_release`, `monster_follow_mode`, `monster_follow_x` / `_y` / `_z`, `monster_follow_lvid`, `monster_follow_gvid`, `monster_follow_squad` | bool / string / number | compute-часть `bind_monster.script` (контракт в самом файле): можно ли пнуть монстра (раз за жизнь), есть ли враг (движок забирает управление), режим следования за командиром (`"none"` / `"release"` / `"teleport"` / `"walk"` / `"run"`), целевая позиция и для телепорта вершины и отряд (`nil` — позиции нет); пишет нативный биндер монстров, читает Lua `apply_*` |
 
 Подтаблицу схемы создаёт `xr_logic.assign_storage_and_bind` (`db.storage[id][scheme] = {}`) при настройке логики объекта; `overrides` — `xr_logic` при выборе секции (`db.storage[id].overrides = cfg_get_overrides(...)`). Пока подтаблицы нет, её поля читаются как `GWP_T_NIL`, а записать их нельзя (см. "[storage_set](#storage_set)").
 
@@ -247,11 +248,7 @@ GwpResult storage_set(const GwpPlugin* self, GwpStorageHandle handle, uint32_t k
 | Сообщение | Что случилось |
 |---|---|
 | `! [storage] storage_handle called outside the main thread, ignored` (также `storage_valid`, `storage_get`, `storage_set`) | функция вызвана из рабочего потока плагина; результат — `0` / `GWP_ERROR_NOT_MAIN_THREAD` |
-| `~ [plugin:<id>] storage_set '<поле>': only nil, bool, int, number, string and bytes can be written` | только с `-addon_debug`: в `storage_set` передан вектор, объект, серверный объект, массив или `GWP_T_LUA_REF` |
-| `~ [plugin:<id>] storage_set '<поле>': the reserved field of the value is <N>, must be 0` / `unknown value type <N>` | только с `-addon_debug`: `value->reserved != 0` (`GWP_ERROR_INVALID_ARGUMENT`) / тип значения из следующей версии API (`GWP_ERROR_NOT_SUPPORTED`) |
-| `~ [plugin:<id>] storage_set '<поле>': stale handle 0x<хэндл>` | только с `-addon_debug`: хэндл `0` или устарел |
-| `~ [plugin:<id>] storage_set '<поле>': the scripts have no '<sub>' table for this object yet` | только с `-addon_debug`: ключ `sub.field`, а подтаблицы у записи ещё нет; вернулся `GWP_ERROR_INVALID_STATE` |
-| `~ [plugin:<id>] storage_set '<поле>': the '<sub>' table of this object has a metatable of its own, not written` | только с `-addon_debug`: подтаблица `sub` — объект со своей метатаблицей, а не прокси моста; её метаметоды движок не вызывает, вернулся `GWP_ERROR_NOT_SUPPORTED` |
+| `~ [plugin:<id>] storage_set '<поле>': <причина>` | только с `-addon_debug`: отказ `storage_set`; тексты причин и коды — в таблице выше |
 | `~ [storage] entry of object <id> replaced while live: new generation` | только с `-addon_debug`: Lua-биндер присвоил `db.storage[id]` заново без `db.del_obj`; старые хэндлы устарели |
 | `! [storage] npc_storage.<функция>: the object id must be a number, got <тип>` / `! [storage] npc_storage.<функция>: object id <n> is out of range` / `! [storage] npc_storage.acquire: the backing table is missing` | ошибка внутри Lua-моста (id не число, не в `0..65534`, нет backing-таблицы) — в нормальной работе не встречается |
 | `npc_storage_bridge.install: db.storage[<id>] is an object with a metatable, not mirrored` | отладочный лог Lua (`utils.debug`): в карту положили объект класса, зеркала у этой записи нет |
@@ -262,12 +259,12 @@ GwpResult storage_set(const GwpPlugin* self, GwpStorageHandle handle, uint32_t k
 `storage_list` без аргумента печатает счётчики, `storage_list <id>` — зеркалируемые поля одной записи (только выставленные):
 
 ```
-- [storage] 41 live entries, 109 mirrored key(s), 0 corrupted field(s) found
+- [storage] 41 live entries, 110 mirrored key(s), 0 corrupted field(s) found
 - [storage] storage_list <id> prints the mirrored fields of one entry
 ```
 
 ```
-- [storage] 41 live entries, 109 mirrored key(s), 0 corrupted field(s) found
+- [storage] 41 live entries, 110 mirrored key(s), 0 corrupted field(s) found
 - [storage] object 1187, generation 3, handle 0x000304a3:
 -   active_scheme                        string  'walker'
 -   active_section                       string  'walker@home'

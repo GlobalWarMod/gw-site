@@ -9,50 +9,35 @@ importedUpdated: 2026-11-18
 
 Группа доступна с версии **0.1**.
 
-Что НПС знает сейчас: лучший враг, самая серьёзная опасность, когда и где он последний раз видел, слышал или получил хит от другого объекта, его группировка. Функции идут через Lua-объект НПС (`CScriptGameObject` — тот самый `game_object`, который видят скрипты), поэтому возвращают **ровно то же**, что Lua-методы `npc:best_enemy()`, `npc:best_danger()`, `npc:memory_time(obj)`, `npc:memory_position(obj)`, `npc:character_community()`, — вместе с их фильтрами мёртвых и ушедших в офлайн объектов.
+Что НПС знает сейчас: лучший враг, главная опасность, когда и где он последний раз видел, слышал или получил хит от другого объекта, его группировка, предмет в руках, касания, ранение, смарт-кавер, видимость, отношения, здоровье, разговорные флаги.
 
-Ещё четыре функции отвечают, что у НПС в руках, чего он касается, упал ли он от критического хита и сидит ли в смарт-кавере — как Lua-методы `npc:active_item()`, `npc:iterate_feel_touch(...)`, `npc:critically_wounded()`, `npc:in_smart_cover()`. Они читают те же данные движка напрямую, мимо Lua-объекта: у объекта не того вида Lua-методы `active_item`, `critically_wounded` и `in_smart_cover` пишут ошибку скрипта, а функции просто отвечают `0` / `GWP_INVALID_OBJECT_ID`.
-
-`npc_see` отвечает, видит ли НПС объект прямо сейчас, — как `npc:see(obj)`.
-
-Ещё шесть функций нужны сканерам скриптов (трупы, раненые, опасность): список визуальной памяти (`npc:memory_visible_objects()`), отношение к объекту (`npc:relation(obj)`), флаг ранения схемы `wounded` (`npc:wounded()`), граната главной опасности (`bd:dependent_object()`), здоровье и пси-здоровье (`npc.health`, `npc.psy_health`).
+Функции возвращают **то же**, что Lua-методы `npc:best_enemy()`, `npc:best_danger()`, `npc:memory_time(obj)`, `npc:see(obj)` и другие, — с теми же фильтрами мёртвых и ушедших в офлайн объектов. Разница в одном: для объекта «не того вида» Lua пишет ошибку скрипта, а функция молча отвечает значением «нет» (подробнее — в таблице [«Отличия от Lua»](#отличия-от-lua)).
 
 Обёртки в `gwp::Plugin` для этой группы нет: плагин зовёт сырые функции через `api()` (см. "[Пример](#пример)").
 
 ## Префиксы имён
 
-В группе есть функции не только с префиксом `npc_`: группа собирает их по смыслу (что персонаж знает и с кем говорит), а префикс имени говорит, **какой объект функция принимает**. Схема одна на весь API, полное правило — "[Правила интерфейса: имена функций](../conventions/#имена-функций)".
-
-| Префикс | Какой объект принимает | Примеры |
-|---|---|---|
-| `object_` | любой онлайн-объект | `object_set_tip_text` |
-| `creature_` | живое существо: актор, сталкер, монстр | `creature_health`, `creature_psy_health`, `creature_relation` |
-| `character_` | инвентарный владелец с профилем персонажа: сталкер, актор, торговец | `character_community`, `character_is_talking`, `character_enable_talk` |
-| `inventory_` | инвентарь такого владельца | `inventory_active_item` |
-| `item_` | предмет инвентаря | `item_state` (группа "[Оружие и предметы НПС](../inventory/)") |
-| `npc_` | сталкер или монстр (только сталкер — там, где это сказано в описании функции) | `npc_best_enemy`, `npc_wounded` |
-| `alife_` | серверный объект, онлайн или офлайн | `alife_object_squad` (группа "[Серверные объекты](../alife/)") |
+Префикс имени говорит, **какой объект функция принимает**: `object_` — любой онлайн-объект, `creature_` — актор, сталкер или монстр, `character_` — владелец инвентаря с профилем (сталкер, актор, торговец, монстр), `inventory_` — инвентарь такого владельца, `npc_` — сталкер или монстр (только сталкер — там, где это сказано), `alife_` — серверный объект. В группе есть функции не только с префиксом `npc_`: группа собрана по смыслу. Полное правило — "[Правила интерфейса: имена функций](../conventions/#имена-функций)".
 
 ## Кто считается НПС
 
-- `npc_best_enemy`, `npc_best_danger`, `npc_memory_time`, `npc_memory_position` — онлайн-сталкеры и монстры; `npc_current_enemy` — живые онлайн-сталкеры и монстры.
-- `character_community` и `inventory_active_item` — онлайн-владельцы инвентаря (`CInventoryOwner`): сталкеры, актор, торговцы и монстры — в этом движке монстр тоже владелец инвентаря.
-- `npc_feel_touch` — любой онлайн-объект со списком касаний: сталкеры, монстры, актор, а также движковые объекты с тем же механизмом (аномалии, детекторы, PDA).
-- `npc_critically_wounded` — онлайн-сталкеры и монстры.
-- `npc_in_smart_cover` — только онлайн-сталкеры.
+- `npc_best_enemy`, `npc_best_danger`, `npc_memory_time`, `npc_memory_position`, `npc_memory_visible_objects`, `npc_best_danger_dependent`, `npc_critically_wounded` — онлайн-сталкеры и монстры; `npc_current_enemy` — живые онлайн-сталкеры и монстры.
+- `character_community`, `inventory_active_item`, `character_is_talking`, `character_enable_talk`, `character_disable_talk`, `character_stop_talk`, `character_is_talk_enabled` — онлайн-владельцы инвентаря (`CInventoryOwner`): сталкеры, актор, торговцы и монстры (в этом движке монстр тоже владелец инвентаря).
+- `npc_feel_touch` — любой онлайн-объект со списком касаний: сталкеры, монстры, актор, аномалии, детекторы, PDA.
+- `npc_in_smart_cover`, `npc_wounded`, `npc_main_action` — только онлайн-сталкеры (`npc_main_action` — ещё и живые).
 - `npc_see` — живые онлайн-сталкеры, монстры и актор (у актора — его визуальная память).
-- `npc_memory_visible_objects`, `npc_best_danger_dependent` — онлайн-сталкеры и монстры.
-- `creature_relation`, `creature_health`, `creature_psy_health` — онлайн-существа: сталкеры, монстры и актор (у `creature_relation` — оба объекта).
-- `npc_wounded` — только онлайн-сталкеры.
-- `character_is_talking`, `character_enable_talk`, `character_disable_talk`, `character_stop_talk`, `character_is_talk_enabled` — онлайн-владельцы инвентаря: сталкеры, актор, торговцы, монстры.
+- `creature_relation`, `creature_health`, `creature_psy_health` — онлайн-существа: сталкеры, монстры, актор (у `creature_relation` — оба объекта).
 - `object_set_tip_text` — любой онлайн-объект.
+
+Общие правила:
+
 - Функции, которые только читают, для любого другого id (офлайн, не НПС, `GWP_INVALID_OBJECT_ID`) возвращают `0` / `GWP_INVALID_OBJECT_ID` / `NULL` (`creature_relation` — `-1`, `creature_health` и `creature_psy_health` — `-1.f`) и в лог ничего не пишут.
-- Функции, которые меняют игру (`character_enable_talk`, `character_disable_talk`, `character_stop_talk`, `object_set_tip_text`), принимают первым аргументом `self` — хэндл плагина, чтобы лог отказа назвал плагин, — и возвращают `GwpResult` с точным кодом отказа (см. "[Разговорные вызовы](#разговорные-вызовы-character_enable_talk-и-другие)" и "[Изменение игры и коды ошибок](../conventions/#изменение-игры-и-коды-ошибок)").
-- Все функции — только с главного потока; с другого функция чтения отвечает значением по умолчанию и пишет `! [npc] <функция> called outside the main thread, ignored`, изменяющая — возвращает `GWP_ERROR_NOT_MAIN_THREAD` и пишет `! [plugin:<id>] [npc] <функция> called outside the main thread, ignored`.
+- Функции, которые меняют игру (`character_enable_talk`, `character_disable_talk`, `character_stop_talk`, `object_set_tip_text`), принимают первым аргументом `self` — хэндл плагина, чтобы лог отказа назвал плагин, — и возвращают `GwpResult` (см. "[Разговорные вызовы](#разговорные-вызовы-character_enable_talk-и-другие)" и "[Изменение игры и коды ошибок](../conventions/#изменение-игры-и-коды-ошибок)").
+- Все функции — только с главного потока. Чтение с другого потока возвращает значение по умолчанию и пишет `! [npc] <функция> called outside the main thread, ignored`. Изменяющая функция возвращает `GWP_ERROR_NOT_MAIN_THREAD` и пишет `! [plugin:<id>] [npc] <функция> called outside the main thread, ignored`.
 
 ## Время
 
-Все времена группы — в базе `level_time_ms()` (группа "[Уровень и мир](../level/#время-уровня-level_time_ms)"): это `time_global()` Lua, миллисекунды уровня, которые стоят на паузе и начинаются заново с загрузкой уровня. Сколько прошло с события — `level_time_ms() - время`.
+Все времена группы — в базе `level_time_ms()` (группа "[Уровень и мир](../level/#время-уровня-level_time_ms)"): это `time_global()` Lua, миллисекунды уровня; на паузе они стоят и с загрузкой уровня начинаются заново. Сколько прошло с события — `level_time_ms() - время`.
 
 ## npc_best_enemy
 
@@ -60,7 +45,7 @@ importedUpdated: 2026-11-18
 GwpObjectId npc_best_enemy(GwpObjectId npc);
 ```
 
-Лучший враг НПС — `npc:best_enemy()`. Возвращает id живого онлайн-врага или `GWP_INVALID_OBJECT_ID`, если врага нет, он мёртв или ушёл в офлайн. Какие кандидаты вообще могут стать врагом, решают движок, Lua-колбэк `set_enemy_callback` и фильтры плагинов (группа "[Решения движка](../callbacks/)").
+Лучший враг НПС — `npc:best_enemy()`. Возвращает id живого онлайн-врага или `GWP_INVALID_OBJECT_ID`, если врага нет, он мёртв или ушёл в офлайн. Кто может стать врагом, решают движок, Lua-колбэк `set_enemy_callback` и фильтры плагинов (группа "[Решения движка](../callbacks/)").
 
 Текущий враг — другая функция:
 
@@ -68,7 +53,7 @@ GwpObjectId npc_best_enemy(GwpObjectId npc);
 GwpObjectId npc_current_enemy(GwpObjectId npc);
 ```
 
-`obj:get_enemy()` в Lua: враг, с которым НПС работает прямо сейчас (`CCustomMonster::GetCurrentEnemy`). У монстра это менеджер врагов монстра, а не выбор памяти, который отдаёт `npc_best_enemy`, — ответы могут различаться. `GWP_INVALID_OBJECT_ID`, если врага нет, НПС мёртв (Lua тогда пишет ошибку скрипта) или это не онлайн-НПС. Биндер монстров по нему решает, отдать ли управление движку.
+`obj:get_enemy()` в Lua: враг, с которым НПС работает прямо сейчас. У монстра это менеджер врагов монстра, а не выбор памяти, который отдаёт `npc_best_enemy`, — ответы могут различаться. `GWP_INVALID_OBJECT_ID`, если врага нет, НПС мёртв (Lua тогда пишет ошибку скрипта) или это не онлайн-НПС. Биндер монстров по нему решает, отдать ли управление движку.
 
 ## npc_best_danger и GwpDanger
 
@@ -86,9 +71,9 @@ typedef struct GwpDanger
 } GwpDanger;
 ```
 
-Самая серьёзная опасность, которую НПС сейчас помнит, — `npc:best_danger()`. Перед вызовом обнулите структуру и заполните `size = sizeof(GwpDanger)`: движок пишет `min(size, свой sizeof)` байт и записывает это число в `size` (плагин новее движка видит, какие поля не заполнены). Возвращает `1` и заполняет `out`, или `0`: опасности нет, `npc` не НПС, `out == NULL` или `size` меньше, чем нужно для `type` (тогда в `out` ничего не пишется). При `0` с правильным `size` структура обнулена, `object` = `GWP_INVALID_OBJECT_ID`.
+Самая серьёзная опасность, которую НПС сейчас помнит, — `npc:best_danger()`. Перед вызовом обнулите структуру и заполните `size = sizeof(GwpDanger)`: движок пишет `min(size, свой sizeof)` байт и записывает это число в `size` (плагин новее движка так видит, какие поля не заполнены).
 
-Забытый `size` (`GwpDanger danger{};` без него) — это `0` при любой опасности: функция молча отвечает «опасности нет».
+Возвращает `1` и заполняет `out`, или `0`: опасности нет, `npc` не НПС, `out == NULL` или `size` меньше, чем нужно для `type` (тогда в `out` ничего не пишется). При `0` с правильным `size` структура обнулена, `object` = `GWP_INVALID_OBJECT_ID`. Забытый `size` (`GwpDanger danger{};` без него) — это `0` при любой опасности: функция молча отвечает «опасности нет».
 
 | Поле | Lua (`danger_object`) |
 |---|---|
@@ -126,7 +111,7 @@ uint32_t npc_memory_time(GwpObjectId npc, GwpObjectId other);
 int npc_memory_position(GwpObjectId npc, GwpObjectId other, float out_xyz[3]);
 ```
 
-Где НПС последний раз видел, слышал `other` или получил от него хит — `npc:memory_position(other)`. Возвращает `1` и позицию, или `0` и нулевой вектор: НПС `other` не помнит (`npc_memory_time` = `0`), один из двух не онлайн или `out_xyz == NULL`. Lua для незнакомого объекта возвращает тот же нулевой вектор, поэтому код, перенесённый из Lua, может просто не смотреть на результат функции (так делает `gw_npc`).
+Где НПС последний раз видел, слышал `other` или получил от него хит — `npc:memory_position(other)`. Возвращает `1` и позицию, или `0` и нулевой вектор: НПС `other` не помнит (`npc_memory_time` = `0`), один из двух не онлайн или `out_xyz == NULL`. Lua для незнакомого объекта возвращает тот же нулевой вектор, поэтому код, перенесённый из Lua, может не смотреть на результат функции (так делает `gw_npc`).
 
 ## character_community
 
@@ -134,7 +119,7 @@ int npc_memory_position(GwpObjectId npc, GwpObjectId other, float out_xyz[3]);
 const char* character_community(GwpObjectId id);
 ```
 
-Группировка персонажа — `npc:character_community()`: `"stalker"`, `"bandit"`, `"zombied"` и т.д. Принимает любого владельца инвентаря: сталкера, актора, торговца и монстра — монстру движок при спавне ставит группировку `"monster"` (она есть в `game_relations.ltx` мода), её же отвечает и Lua. `NULL` — объект не онлайн или не владелец инвентаря (предмет, физобъект). Строка живёт, пока персонаж онлайн: храните копию, а не указатель.
+Группировка персонажа — `npc:character_community()`: `"stalker"`, `"bandit"`, `"zombied"` и т. д. Принимает любого владельца инвентаря: сталкера, актора, торговца и монстра — монстру движок при спавне ставит группировку `"monster"` (она есть в `game_relations.ltx` мода), её же отвечает и Lua. `NULL` — объект не онлайн или не владелец инвентаря (предмет, физобъект). Строка живёт, пока персонаж онлайн: храните копию, а не указатель.
 
 ## inventory_active_item
 
@@ -152,12 +137,12 @@ uint32_t npc_feel_touch(GwpObjectId npc, GwpObjectId* out, uint32_t max);
 
 Объекты, которых объект сейчас касается, — тот же список, что перебирает `npc:iterate_feel_touch(func)`: то, что достаточно близко, чтобы это использовать, открыть или подобрать. Порядок — как в движке.
 
-Протокол «сколько влезло / сколько всего»:
+Протокол «сколько влезло / сколько всего» (так же работает `npc_memory_visible_objects`):
 
 - функция пишет в `out` не больше `max` id и **возвращает, сколько их всего**;
 - результат больше `max` — в `out` только первые `max`: увеличьте массив до результата и вызовите снова;
 - `out == NULL` или `max == 0` — ничего не пишется, только число;
-- `0` — объект ничего не касается, он не онлайн или у него нет списка касаний.
+- `0` — ничего нет (или объект не онлайн, или у него нет списка).
 
 ```cpp
 // Из NpcVsBox::box_near (gw_npc): буфер живёт в классе, чтобы не выделять память на каждый вызов.
@@ -180,7 +165,7 @@ for (uint32_t i = 0; i < count; ++i)
 int npc_critically_wounded(GwpObjectId npc);
 ```
 
-`1`, если НПС сейчас «критически ранен» — `npc:critically_wounded()`: сталкер или монстр получил критический хит и на мгновение падает. Это не ранение схемы `xr_wounded` (НПС лежит и просит аптечку): такое состояние скрипты держат в полях хранилища `wounded.wound_state` / `wounded.wound_fight` (см. "[Хранилище объектов](../storage/#зеркалируемые-поля)"). `0` — нет, или объект не онлайн-сталкер и не монстр.
+`1`, если НПС сейчас «критически ранен» — `npc:critically_wounded()`: сталкер или монстр получил критический хит и на мгновение падает. Это не ранение схемы `xr_wounded` (НПС лежит и просит аптечку) — такое состояние лежит в полях хранилища `wounded.wound_state` / `wounded.wound_fight` (см. "[Хранилище объектов](../storage/#зеркалируемые-поля)") и в `npc_wounded`. `0` — нет, или объект не онлайн-сталкер и не монстр.
 
 `IsWounded` из `_g.script` считает критически раненого **не** раненым: это одна из проверок, которую он делает первой.
 
@@ -190,7 +175,7 @@ int npc_critically_wounded(GwpObjectId npc);
 int npc_in_smart_cover(GwpObjectId npc);
 ```
 
-`1`, если сталкер сейчас в смарт-кавере — `npc:in_smart_cover()`. `0` — нет, или объект не онлайн-сталкер. Lua-метод для объекта, который не сталкер, пишет ошибку скрипта (`CAI_Stalker : cannot access class member in_smart_cover_mode!`) и возвращает **`true`**: в движке там стоит `return ("")`, а строка в `bool` превращается в истину. Поэтому `if obj:in_smart_cover()` у монстра срабатывает. Функция в этом случае отвечает `0`.
+`1`, если сталкер сейчас в смарт-кавере — `npc:in_smart_cover()`. `0` — нет, или объект не онлайн-сталкер. Lua-метод для не-сталкера пишет ошибку скрипта (`CAI_Stalker : cannot access class member in_smart_cover_mode!`) и возвращает **`true`** (в движке там `return ("")`, строка в `bool` — истина), поэтому `if obj:in_smart_cover()` у монстра срабатывает. Функция в этом случае отвечает `0`.
 
 ## npc_see
 
@@ -200,7 +185,7 @@ int npc_see(GwpObjectId npc, GwpObjectId other);
 
 `1`, если НПС видит онлайн-объект `other` сейчас — `npc:see(other)`: объект есть в его визуальной памяти как видимый в данный момент. Для актора — то же по визуальной памяти актора. `0` — не видит, `npc` или `other` не онлайн, НПС мёртв.
 
-Lua-метод у мёртвого НПС пишет ошибку скрипта (`CScriptGameObject : cannot check visibility of dead object!`) и возвращает `false`; функция отвечает `0` без сообщения. У объекта, который не НПС и не актор (предмет, физобъект), Lua-метод пишет ошибку скрипта `CScriptGameObject : cannot access class member CheckObjectVisibility!` и тоже возвращает `false`; функция проверяет этот случай заранее и отвечает `0` без сообщения.
+Lua-метод пишет ошибку скрипта и возвращает `false` в двух случаях: у мёртвого НПС (`CScriptGameObject : cannot check visibility of dead object!`) и у объекта, который не НПС и не актор (`CScriptGameObject : cannot access class member CheckObjectVisibility!`). Функция в обоих случаях отвечает `0` без сообщения.
 
 ## npc_main_action
 
@@ -208,11 +193,9 @@ Lua-метод у мёртвого НПС пишет ошибку скрипта
 uint32_t npc_main_action(GwpObjectId npc);
 ```
 
-Экшен, который сейчас выполняет главный планировщик НПС, — `npc:motivation_action_manager():current_action_id()` в Lua. Это тот планировщик, в который схемы кладут свои эвалюаторы и экшены (`stalker_ids.action_combat_planner`, `xr_actions_id.alife` и другие). `GWP_INVALID_ACTION_ID` — планировщик ещё ни разу не обновлялся (`initialized()` в Lua даёт `false`), НПС мёртв, объект не онлайн-сталкер.
+Экшен, который сейчас выполняет главный планировщик НПС, — `npc:motivation_action_manager():current_action_id()` в Lua. Это планировщик, в который схемы кладут свои эвалюаторы и экшены (`stalker_ids.action_combat_planner`, `xr_actions_id.alife` и другие). `GWP_INVALID_ACTION_ID` — планировщик ещё ни разу не обновлялся (`initialized()` в Lua даёт `false`), НПС мёртв, объект не онлайн-сталкер. Lua-метод `current_action_id()` у необновлённого планировщика срабатывает на проверке движка; функция в этом случае отвечает `GWP_INVALID_ACTION_ID`.
 
-Lua-метод `current_action_id()` у необновлённого планировщика срабатывает на проверке движка; функция в этом случае отвечает `GWP_INVALID_ACTION_ID`.
-
-Потребитель — нативный менеджер состояний `gw_npc` (эвалюатор `state_mgr_end` сверяет с ним флаги `combat` и `alife`): раньше он спрашивал это у Lua через `script_call` на каждом обновлении НПС.
+Потребитель — нативный менеджер состояний `gw_npc`: эвалюатор `state_mgr_end` сверяет с ним флаги `combat` и `alife`.
 
 ## npc_memory_visible_objects
 
@@ -220,14 +203,7 @@ Lua-метод `current_action_id()` у необновлённого плани�
 uint32_t npc_memory_visible_objects(GwpObjectId npc, GwpObjectId* out, uint32_t max);
 ```
 
-Объекты визуальной памяти НПС — то, что перебирает `for o in npc:memory_visible_objects() do ... o:object() ... end`: что НПС видел и ещё помнит, видит ли он их сейчас или нет (это отвечает `npc_see`). Как и в Lua, список принадлежит группе движка, в которой состоит НПС (команда, отряд, группа), и в нём то, что видели её члены. Порядок — как в движке.
-
-Протокол тот же, что у `npc_feel_touch`:
-
-- функция пишет в `out` не больше `max` id и **возвращает, сколько их всего**;
-- результат больше `max` — в `out` только первые `max`: увеличьте массив до результата и вызовите снова;
-- `out == NULL` или `max == 0` — ничего не пишется, только число;
-- `0` — память пуста, объект не онлайн-сталкер и не монстр, или НПС не состоит в группе движка (списка нет).
+Объекты визуальной памяти НПС — то, что перебирает `for o in npc:memory_visible_objects() do ... o:object() ... end`: что НПС видел и ещё помнит, видит ли он их сейчас или нет (это отвечает `npc_see`). Как и в Lua, список принадлежит группе движка, в которой состоит НПС (команда, отряд, группа), и в нём то, что видели её члены. Порядок — как в движке. Протокол — как у `npc_feel_touch`; `0` — память пуста, объект не онлайн-сталкер и не монстр, или НПС не состоит в группе движка (списка нет).
 
 Запись памяти может пережить свой объект, пока визуальная память её не выбросит: Lua в этом случае отдаёт `o:object()` уже удалённого объекта. Функция такие записи пропускает — в `out` только id онлайн-объектов, и число считает только их.
 
@@ -314,7 +290,7 @@ float creature_psy_health(GwpObjectId id);
 int character_is_talking(GwpObjectId id);
 ```
 
-`1`, если объект сейчас в диалоге — `npc:is_talking()`: флаг, который ставит диалог (инвентарный владелец: сталкер или актор). `0` — диалога нет или объект не онлайн-инвентарный владелец; Lua-метод в этом случае возвращает `false` (без ошибки скрипта, как и здесь). Время жизни флага — от `run_talk_dialog` до конца диалога; `meet`-схема и `xr_meet.update_contact` читают его, чтобы не трогать говорящего.
+`1`, если объект сейчас в диалоге — `npc:is_talking()`: флаг, который ставит диалог. `0` — диалога нет или объект не онлайн-владелец инвентаря; Lua-метод в этом случае возвращает `false` (без ошибки скрипта, как и здесь). Флаг живёт от `run_talk_dialog` до конца диалога; `meet`-схема и `xr_meet.update_contact` читают его, чтобы не трогать говорящего.
 
 ## Разговорные вызовы: character_enable_talk и другие
 
@@ -326,19 +302,19 @@ int       character_is_talk_enabled(GwpObjectId id);
 GwpResult object_set_tip_text(const GwpPlugin* self, GwpObjectId id, const char* text);
 ```
 
-Разговорные вызовы, которыми `meet`-схема (`xr_meet`) держит доступность диалога, — по одному движковому методу на функцию, те же самые, что зовёт Lua-экспорт (`CInventoryOwner::EnableTalk` / `DisableTalk` / `StopTalk` / `IsTalkEnabled` через `CScriptGameObject`, `CGameObject::set_tip_text`):
+Разговорные вызовы, которыми `meet`-схема (`xr_meet`) держит доступность диалога. Каждая функция — тот же движковый метод, что зовёт Lua-экспорт (`CInventoryOwner::EnableTalk` / `DisableTalk` / `StopTalk` / `IsTalkEnabled`, `CGameObject::set_tip_text`):
 
 | Функция | Lua | Что делает |
 |---|---|---|
 | `character_enable_talk` | `npc:enable_talk()` | разрешает диалог с объектом |
 | `character_disable_talk` | `npc:disable_talk()` | запрещает диалог (зомбированные, раненые враги) |
 | `character_stop_talk` | `npc:stop_talk()` | обрывает текущий диалог |
-| `character_is_talk_enabled` | `npc:is_talk_enabled()` | `1` — диалог разрешён, `0` — нет или объект не онлайн-инвентарный владелец |
+| `character_is_talk_enabled` | `npc:is_talk_enabled()` | `1` — диалог разрешён, `0` — нет или объект не онлайн-владелец инвентаря |
 | `object_set_tip_text` | `npc:set_tip_text(text)` | текст подсказки над прицелом использования; `NULL` и `""` — пустая строка (как `""` в `xr_meet`) |
 
-`character_*` — только владельцы инвентаря (сталкеры, актор, торговцы, монстры); `object_set_tip_text` принимает любой онлайн-объект. Аргументов у движковых `enable_talk`/`disable_talk` нет — включение и выключение раздельные функции, как в Lua.
+`character_*` работают только с владельцами инвентаря, `object_set_tip_text` — с любым онлайн-объектом. Включение и выключение — раздельные функции, как в Lua.
 
-Три изменяющие `character_*` и `object_set_tip_text` принимают первым аргументом `self` — хэндл плагина: лог отказанного вызова называет плагин. Возврат:
+Три изменяющие `character_*` и `object_set_tip_text` принимают первым аргументом `self`: лог отказанного вызова называет плагин. Возврат:
 
 | Возврат | Когда |
 |---|---|
@@ -348,7 +324,9 @@ GwpResult object_set_tip_text(const GwpPlugin* self, GwpObjectId id, const char*
 | `GWP_ERROR_NOT_FOUND` | с таким id нет онлайн-объекта: офлайн, нет в игре, `GWP_INVALID_OBJECT_ID` |
 | `GWP_ERROR_INVALID_STATE` | нет уровня (главное меню, загрузка) |
 
-Отказы `GWP_ERROR_INVALID_ARGUMENT` за объект другого класса, `GWP_ERROR_NOT_FOUND` и `GWP_ERROR_INVALID_STATE` в обычный лог не пишутся (часто это просто ушедший в офлайн НПС); с ключом `-addon_debug` — строка `~ [plugin:<id>] <функция>: object <id> is not online` или `... is not a character (an inventory owner)`. Lua-методы для объекта, который не инвентарный владелец, молча ничего не делают и возвращают `false`; здесь такой вызов получает код, а `character_is_talk_enabled` отвечает `0`, так же молча, как Lua. Порядок кодов и общее правило — "[Изменение игры и коды ошибок](../conventions/#изменение-игры-и-коды-ошибок)".
+Отказы `GWP_ERROR_INVALID_ARGUMENT` за объект другого класса, `GWP_ERROR_NOT_FOUND` и `GWP_ERROR_INVALID_STATE` в обычный лог не пишутся (часто это просто ушедший в офлайн НПС). С ключом `-addon_debug` в лог идёт строка `~ [plugin:<id>] <функция>: object <id> is not online` или `... is not a character (an inventory owner)`.
+
+Lua-методы для объекта, который не владелец инвентаря, молча ничего не делают и возвращают `false`; здесь такой вызов получает код, а `character_is_talk_enabled` отвечает `0`. Порядок кодов и общее правило — "[Изменение игры и коды ошибок](../conventions/#изменение-игры-и-коды-ошибок)".
 
 ```cpp
 // Ветка «зомбирован» шага usability менеджера встречи (xr_meet): с зомбированным говорить нельзя.
@@ -372,7 +350,7 @@ void block_talk_with_zombied(GwpObjectId npc)
 }
 ```
 
-Их использует быстрый путь `gw_npc_input_usability` (см. "[Планировщик НПС](../goap/)"): ветки «зомбирован» и «ранен и враждебен актёру» шага usability — это голый `disable_talk`, они выполняются нативно; кондлисты менеджера встречи остаются в Lua.
+Эти вызовы использует быстрый путь `gw_npc_input_usability` (см. "[Планировщик НПС](../goap/)"): ветки «зомбирован» и «ранен и враждебен актёру» шага usability — это голый `disable_talk`, они выполняются нативно; кондлисты менеджера встречи остаются в Lua.
 
 ## Освещённость и заметность: object_luminosity и npc_visibility_of
 
@@ -383,12 +361,8 @@ GwpResult npc_visibility_of(GwpObjectId npc, GwpObjectId target, float* out);
 
 Насколько объект освещён и насколько НПС близок к тому, чтобы его заметить, — основа для стелс-механик.
 
-- `object_luminosity` — свет на объекте сейчас, как правило `0..1`: освещённость, которую рендер держит для каждого
-  отрисовываемого объекта (Lua `obj:get_luminocity()`). Это же значение используют визуальная память НПС и
-  иконка заметности актора в HUD.
-- `npc_visibility_of` — насколько визуальная память `npc` (сталкера или монстра) продвинулась в том, чтобы увидеть
-  `target`, `0..1`: `1` — видит (цель среди видимых сейчас объектов НПС, как у `npc_see`); меньше — доля, которую НПС
-  уже накопил до своего порога (тот же расчёт, что у «глаза» стелс-HUD для актора); `0` — совсем не замечен.
+- `object_luminosity` — свет на объекте сейчас, как правило `0..1`: освещённость, которую рендер держит для каждого отрисовываемого объекта (Lua `obj:get_luminocity()`). Это же значение используют визуальная память НПС и иконка заметности актора в HUD.
+- `npc_visibility_of` — насколько визуальная память `npc` (сталкера или монстра) продвинулась в том, чтобы увидеть `target`, `0..1`: `1` — видит (цель среди видимых сейчас объектов НПС, как у `npc_see`); меньше — доля, которую НПС уже накопил до своего порога (тот же расчёт, что у «глаза» стелс-HUD для актора); `0` — совсем не замечен.
 - В `out` при любой ошибке пишется `0`.
 
 | Код | `object_luminosity` | `npc_visibility_of` |
@@ -443,7 +417,7 @@ void StealthHint(const GwpEngineApi* api, GwpObjectId npc)
 | визуальная память | `npc:memory_visible_objects()` — итератор записей, `o:object()` может отдать уже удалённый объект; у не-НПС — ошибка скрипта, а за ней `NODEFAULT` в движке (падение) | `npc_memory_visible_objects` — массив id только онлайн-объектов; у не-НПС `0` |
 | отношение к не-существу | `npc:relation(obj)` — ошибка скрипта и `game_object.dummy` | `creature_relation` — `-1` |
 | ранение не у сталкера | `npc:wounded()` — ошибка скрипта и `false` | `npc_wounded` — `0` |
-| разговорные вызовы не у инвентарного владельца | `npc:enable_talk()` и другие — no-op / `false`, без ошибки скрипта | `character_enable_talk` и другие — отказ `GWP_ERROR_INVALID_ARGUMENT` (в лог — только с `-addon_debug`); `character_is_talk_enabled` — `0`, так же молча |
+| разговорные вызовы не у владельца инвентаря | `npc:enable_talk()` и другие — no-op / `false`, без ошибки скрипта | `character_enable_talk` и другие — `GWP_ERROR_INVALID_ARGUMENT` (в лог — только с `-addon_debug`); `character_is_talk_enabled` — `0` |
 | граната опасности | `npc:best_danger():dependent_object()` — `game_object` или `nil` | `npc_best_danger_dependent` — id или `GWP_INVALID_OBJECT_ID` |
 | здоровье не у существа | `npc.health`, `npc.psy_health` — ошибка скрипта и `-1` | `creature_health`, `creature_psy_health` — `-1.f` |
 | время | `time_global()` | `level_time_ms()` — то же значение |
@@ -509,4 +483,17 @@ if (m_api->npc_best_danger(npc, &danger) && danger.type == GWP_DANGER_GRENADE &&
 
 Типы: `GwpDanger`. Константы: `GWP_DANGER_*`. Время — `level_time_ms()` группы "[Уровень и мир](../level/#время-уровня-level_time_ms)".
 
-Функции — в конце `GwpEngineApi`, версия 0.1. Проверка наличия группы: `GWP_API_HAS(api, character_community)`; `inventory_active_item` и `npc_feel_touch` — `GWP_API_HAS(api, npc_feel_touch)`, `npc_critically_wounded` и `npc_in_smart_cover` — `GWP_API_HAS(api, npc_in_smart_cover)`, `npc_see` — `GWP_API_HAS(api, npc_see)`, `npc_main_action` — `GWP_API_HAS(api, npc_main_action)`; `npc_memory_visible_objects`, `creature_relation`, `npc_wounded`, `npc_best_danger_dependent`, `creature_health` и `creature_psy_health` — `GWP_API_HAS(api, creature_psy_health)`, `character_is_talking` — `GWP_API_HAS(api, character_is_talking)`; `character_enable_talk`, `character_disable_talk`, `character_stop_talk`, `character_is_talk_enabled` и `object_set_tip_text` — `GWP_API_HAS(api, object_set_tip_text)`; `npc_current_enemy` — `GWP_API_HAS(api, npc_current_enemy)`; `object_luminosity` и `npc_visibility_of` — шаг 2026-11-14 (группа plugin), `GWP_API_HAS(api, task_async)` (см. "[Версии и совместимость](../versioning/)").
+Функции — в конце `GwpEngineApi`, версия 0.1. Наличие проверяйте так (подробнее — "[Версии и совместимость](../versioning/)"):
+
+| Функции | `GWP_API_HAS(api, ...)` |
+|---|---|
+| `npc_best_enemy`, `npc_best_danger`, `npc_memory_time`, `npc_memory_position`, `character_community` | `character_community` |
+| `inventory_active_item`, `npc_feel_touch` | `npc_feel_touch` |
+| `npc_critically_wounded`, `npc_in_smart_cover` | `npc_in_smart_cover` |
+| `npc_see` | `npc_see` |
+| `npc_main_action` | `npc_main_action` |
+| `npc_memory_visible_objects`, `creature_relation`, `npc_wounded`, `npc_best_danger_dependent`, `creature_health`, `creature_psy_health` | `creature_psy_health` |
+| `character_is_talking` | `character_is_talking` |
+| `character_enable_talk`, `character_disable_talk`, `character_stop_talk`, `character_is_talk_enabled`, `object_set_tip_text` | `object_set_tip_text` |
+| `npc_current_enemy` | `npc_current_enemy` |
+| `object_luminosity`, `npc_visibility_of` | `task_async` (шаг группы plugin, 2026-11-14) |

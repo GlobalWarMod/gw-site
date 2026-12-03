@@ -1,6 +1,6 @@
 ---
 title: "Plugin API: звук, партиклы и эффекторы"
-description: "Группа effects: звуки, партиклы и эффекторы камеры (постпроцесс и анимация камеры актора), которые запускает плагин. Звуком и партиклами владеет движок, плагин получает на них…"
+description: "Группа effects: звуки, партиклы и эффекторы камеры (постпроцесс и анимация камеры актора), которые запускает плагин. Звуком и партиклами владеет движок, плагин получает дескриптор."
 sidebar:
   label: "Звук, партиклы и эффекторы"
   order: 67
@@ -27,8 +27,8 @@ importedUpdated: 2026-11-18
 | `cam_effector_add(self, file, id, cyclic, out_length)` | главный | анимация камеры `.anm` | `level.add_cam_effector(file, id, cyclic, "")` |
 | `cam_effector_remove(self, id)` | главный | убрать анимацию камеры | `level.remove_cam_effector(id)` |
 
-Проверка наличия: `GWP_API_HAS(api, cam_effector_remove)`; `sound_play_attached` — `GWP_API_HAS(api, sound_play_attached)`
-(шаг 2026-11-14, его же проверяет `GWP_API_HAS(api, task_async)`). Новости, HUD и метки PDA — на странице
+Проверка наличия: `GWP_API_HAS(api, cam_effector_remove)`; для `sound_play_attached` — отдельно
+`GWP_API_HAS(api, sound_play_attached)`. Новости, HUD и метки PDA — на странице
 "[Сообщения игроку и метки PDA](../feedback/)".
 
 ## Дескрипторы звука и партиклов
@@ -40,9 +40,8 @@ typedef uint32_t GwpParticles;  /* GWP_INVALID_PARTICLES = 0 */
 
 - Дескриптор — непрозрачное число: внутри номер ячейки и её **поколение** (16 бит). Каждое освобождение ячейки
   меняет поколение, поэтому старый дескриптор не попадёт в новый звук, занявший ту же ячейку: все функции его
-  отвергают (`sound_is_playing` → `0`, `sound_stop` → `GWP_ERROR_NOT_FOUND`). Свободные ячейки занимаются по кругу
-  (таблица сперва дорастает до 1024 ячеек), так что поколение одной ячейки делает круг лишь через десятки миллионов
-  звуков. Хранить мёртвый дескриптор часами и потом звать по нему `*_stop` всё равно не стоит — обнуляйте его.
+  отвергают (`sound_is_playing` → `0`, `sound_stop` → `GWP_ERROR_NOT_FOUND`). Мёртвый дескриптор лучше обнулять,
+  а не хранить.
 - Дескриптор звука не примет функция партиклов и наоборот.
 - Дескриптор чужого плагина `*_stop` не останавливает (`GWP_ERROR_NOT_FOUND`).
 - `out_sound` / `out_particles` может быть `NULL`: «запустить и забыть».
@@ -149,7 +148,7 @@ int       particles_is_playing(GwpParticles particles);
   догорают, дескриптор жив до конца (`particles_is_playing` = `1`). Неизвестный бит — `GWP_ERROR_NOT_SUPPORTED`.
 - `GWP_ERROR_INVALID_ARGUMENT` — нет `self` или `name`; у `particles_play_at` — `pos == NULL`, `pos` или `dir` с NaN или
   бесконечностью, нулевой `dir`.
-- Без уровня — `GWP_ERROR_INVALID_STATE`.
+- Без уровня — `GWP_ERROR_INVALID_STATE`. На выделенном сервере — `GWP_ERROR_NOT_SUPPORTED`.
 
 ## Эффекторы камеры
 
@@ -176,8 +175,7 @@ GwpResult cam_effector_remove(const GwpPlugin* self, uint32_t id);
   отрицательная скорость — `GWP_ERROR_INVALID_ARGUMENT`.
 - Эффекторы плагина снимаются, когда он выгружается или падает. Новая игра, загрузка и смена уровня убирают их вместе
   с актором.
-- `id` больше `GWP_EFFECTOR_ID_MAX` — `GWP_ERROR_INVALID_ARGUMENT`. Без актора (игра не загружена) —
-  `GWP_ERROR_INVALID_STATE`; `remove` / `set_factor` эффектора, который не играет, — `GWP_ERROR_NOT_FOUND`.
+- `id` больше `GWP_EFFECTOR_ID_MAX` — `GWP_ERROR_INVALID_ARGUMENT`. Путь `file` длиннее 255 символов — тоже. Без актора (игра не загружена) — `GWP_ERROR_INVALID_STATE`; он же — когда у движка кончились диапазоны id эффекторов для плагинов. `remove` / `set_factor` эффектора, который не играет, — `GWP_ERROR_NOT_FOUND`.
 
 ## Пример: аномальный выброс рядом с актором
 

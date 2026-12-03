@@ -71,7 +71,7 @@ GwpResult actor_change_level(const GwpPlugin* self, uint32_t game_vertex, uint32
 GwpResult actor_change_level_to(const GwpPlugin* self, const char* level_name);
 ```
 
-С 2026-11-14 (пробел П20, нужна пересборка xrGame). Переводит актора на другой уровень — или в другое место своего — обычной сменой уровня, как Lua `game.jump_to_level`. Вызов только отправляет запрос и сразу возвращается; смена начинается на следующем сетевом обновлении кадра: автосейв, `on_level_changing`, новая загрузка ALife (`alife_on_start` с причиной `"level_change"`) и `level_on_start` нового уровня. Не зовите функцию повторно, пока смена не прошла.
+С 2026-11-14. Переводит актора на другой уровень — или в другое место своего — обычной сменой уровня, как Lua `game.jump_to_level`. Вызов только отправляет запрос и сразу возвращается; смена начинается на следующем сетевом обновлении кадра: автосейв, `on_level_changing`, новая загрузка ALife (`alife_on_start` с причиной `"level_change"`) и `level_on_start` нового уровня. Не зовите функцию повторно, пока смена не прошла.
 
 - **`actor_change_level`** — в вершину игрового графа `game_vertex` любого уровня (см. `graph_vertex_*`). `level_vertex = GWP_INVALID_LEVEL_VERTEX` — AI-вершина этой game vertex (своя AI-вершина должна быть вершиной того же уровня: до загрузки уровня движок её не проверит); `position = NULL` — точка game vertex; `angles = NULL` — `(0, 0, 0)`: рыскание, тангаж и крен камеры в радианах. `GWP_ERROR_INVALID_ARGUMENT` — плохая game vertex, NaN или бесконечность в `position` / `angles`.
 - **`actor_change_level_to`** — на уровень `level_name` (имя из игрового графа, `"l01_escape"`): в ту его game vertex, до которой первой доходит путь по графу от актора; пути нет — в ближайшую. `GWP_ERROR_INVALID_ARGUMENT` — `level_name` `NULL` или пустой; `GWP_ERROR_NOT_FOUND` — такого уровня нет.
@@ -88,7 +88,7 @@ static const GwpPlugin* g_self = nullptr;
 
 static void go_to_next_level()
 {
-    // Функции П20 есть только в новом движке: на старом - не зовём
+    // Эти функции есть только в новом движке: на старом - не зовём
     if (!GWP_API_HAS(g_api, actor_change_level_to))
         return;
     // Только запрос: смена начнётся на следующем кадре. Код результата
@@ -138,7 +138,7 @@ GwpResult weather_unlock(const GwpPlugin* self);
 uint32_t  weather_locked(char* out, uint32_t cap);
 ```
 
-Добавлены аддитивно (план `addon_api_ideas`, П11): проверка — `GWP_API_HAS(api, weather_locked)`.
+Проверка наличия: `GWP_API_HAS(api, weather_locked)`.
 
 `level_weathers.script` на каждой смене часа и при загрузке выбирает погоду сам. Запертый цикл он ставит **вместо** своего выбора, поэтому погода держится, пока замок не снят.
 
@@ -224,7 +224,7 @@ GwpResult game_time_set_factor(const GwpPlugin* self, double factor);
 - **Когда.** По умолчанию (`time_skip_budget_ms = 0`) все шаги идут за один кадр. При `time_skip_budget_ms = N` — по N мс за кадр, и между частями идут обычные кадры (`level_on_frame`) с конечными часами.
 - **Обрыв.** Сохранение и смена уровня сначала доделывают остаток. Конец ALife (выход в меню, загрузка сейва) отбрасывает остаток **без** `alife_on_time_skip_end`: сбрасывайте своё состояние пропуска и на `alife_on_end`.
 - **Без событий.** Короткий скачок (не длиннее одного шага) и `time_skip_step_s = 0` (аварийный путь) — прежний единый скачок: событий нет, офлайн-объекты проходят путь за раз. Не рассчитывайте, что каждый перевод времени сопровождается событиями.
-- **Настройки** — секция `[alife]` файла `configs/alife.ltx`: `time_skip_step_s`, `time_skip_max_steps`, `time_skip_tick_steps`, `time_skip_budget_ms`; консольных команд нет. Схемы событий — "[Список событий](../events_list/)".
+- **Настройки** — секция `[alife]` файла `configs/alife.ltx`; консольных команд нет. `time_skip_step_s` (по умолчанию 300; `0` — отключить догонку), `time_skip_max_steps` (288), `time_skip_tick_steps` (6), `time_skip_budget_ms` (0). Схемы событий — "[Список событий](../events_list/)".
 
 ```cpp
 #include <gwp/gwp.hpp>
@@ -364,8 +364,8 @@ GWP_DEFINE_PLUGIN(NightRaid)
 | `object_teleport(self, id, pos)` | главный | перенести онлайн-объект на текущем уровне |
 | `actor_set_direction(self, dir)` | главный | повернуть камеру актора вдоль вектора |
 | `object_explode(self, id)` | главный | взорвать взрывоопасный объект |
-| `actor_change_level(self, gv, lv, pos, angles)` | главный | перевести актора в game vertex любого уровня (П20) |
-| `actor_change_level_to(self, level_name)` | главный | перевести актора на уровень по имени (П20) |
+| `actor_change_level(self, gv, lv, pos, angles)` | главный | перевести актора в game vertex любого уровня |
+| `actor_change_level_to(self, level_name)` | главный | перевести актора на уровень по имени |
 | `weather_get(out, cap)` | главный | текущая погода (или эффект) |
 | `weather_set(self, name, forced)` | главный | цикл погоды |
 | `weather_fx_start(self, name, time_left)` | главный | запустить погодный эффект (целиком или с оставшимся временем) |
@@ -373,10 +373,10 @@ GWP_DEFINE_PLUGIN(NightRaid)
 | `weather_fx_playing()` | главный | играет ли эффект |
 | `weather_fx_time()` | главный | игровые секунды до конца эффекта |
 | `weather_rain_factor()` | главный | плотность дождя, 0..1 |
-| `weather_lock(self, name, forced)` | главный | поставить и запереть цикл погоды против `level_weathers` (П11) |
+| `weather_lock(self, name, forced)` | главный | поставить и запереть цикл погоды против `level_weathers` |
 | `weather_unlock(self)` | главный | снять свой замок погоды |
 | `weather_locked(out, cap)` | главный | запертый цикл; 0 — замка нет |
 | `game_time_advance(self, ms)` | главный | перевести игровое время вперёд |
 | `game_time_set_factor(self, factor)` | главный | множитель игрового времени |
 
-Функции — в конце `GwpEngineApi`, версия 0.1. Проверка наличия группы: `GWP_API_HAS(api, game_time_set_factor)`.
+Функции — в конце `GwpEngineApi`, версия 0.1. Наличие проверяйте так: группа в целом — `GWP_API_HAS(api, game_time_set_factor)`; замок погоды — `GWP_API_HAS(api, weather_locked)`; переход актора на другой уровень — `GWP_API_HAS(api, actor_change_level_to)` (см. "[Версии и совместимость](../versioning/)").

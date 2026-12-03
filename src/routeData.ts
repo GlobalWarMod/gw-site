@@ -5,7 +5,7 @@ import { wikiUpdated } from './lib/wikiDates';
 export const onRequest = defineRouteMiddleware((context) => {
 	const route = context.locals.starlightRoute;
 	const entry = route.entry;
-	if (!entry?.filePath?.includes('content/docs/wiki/')) return;
+	if (!entry?.filePath || !/content\/docs\/(en\/)?wiki\//.test(entry.filePath.replace(/\\/g, '/'))) return;
 	const date = wikiUpdated(entry as { filePath?: string; data: { importedUpdated?: Date } });
 	if (date) route.lastUpdated = date;
 });

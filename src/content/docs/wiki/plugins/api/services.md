@@ -20,11 +20,10 @@ importedUpdated: 2026-11-18
 
 ## Когда нужен сервис
 
-Обычный обмен между плагинами и Lua — это [события](../events/)
-и [шина данных](../data/): они не связывают плагины
-напрямую и переживают выгрузку любого из них. Сервис нужен, когда другому плагину надо вызывать функции с состоянием
-провайдера часто и быстро: прямой вызов по указателю без перевода аргументов в `GwpValue`. Цена — связь: потребитель
-зависит от провайдера и должен следить, жив ли тот.
+Обычный обмен между плагинами и Lua — это [события](../events/) и [шина данных](../data/): они не связывают плагины
+напрямую и переживают выгрузку любого из них. Сервис нужен, когда другому плагину надо часто и быстро вызывать функции
+провайдера: прямой вызов по указателю, без перевода аргументов в `GwpValue`. Цена — связь: потребитель зависит от
+провайдера и должен следить, жив ли тот.
 
 ## Интерфейс
 
@@ -50,7 +49,7 @@ const void* service_get(const GwpPlugin* self, const char* name, uint32_t min_ve
 | Код | Когда |
 |---|---|
 | `GWP_ERROR_INVALID_ARGUMENT` | `self == NULL`, имя без `/` или пустая часть, длиннее 127 символов, версия `0`, `iface == NULL`; строка в логе `service_register: the name must be '<id>/<name>' ...` |
-| `GWP_ERROR_ACCESS_DENIED` | имя под чужим id; строка в логе `'<имя>' is not under the id of this addon` |
+| `GWP_ERROR_ACCESS_DENIED` | имя под чужим id (строка в логе `'<имя>' is not under the id of this addon`) или имя уже занято сервисом другого плагина |
 | `GWP_ERROR_INVALID_STATE` | плагин уже остановлен падением (он ещё работает до выгрузки в следующем кадре) |
 | `GWP_ERROR_NOT_MAIN_THREAD` | вызов не с главного потока; в логе один раз за запуск `! [services] <функция> called outside the main thread, ignored (reported once)` (так же у `service_unregister` и `service_get`, который тогда отвечает `NULL`) |
 
@@ -63,8 +62,7 @@ const void* service_get(const GwpPlugin* self, const char* name, uint32_t min_ve
 до этого `service_get` его не находит, а `service_on_register` приходит сразу после загрузки. Если `on_init` закончился
 отказом, такой сервис снимается без событий — о нём никто не узнал.
 
-**`service_unregister`.** `GWP_ERROR_INVALID_ARGUMENT` — `self` или `name` равен `NULL`; `GWP_ERROR_NOT_FOUND` — такого сервиса нет; `GWP_ERROR_ACCESS_DENIED` — сервис другого
-плагина. Отправляет `service_on_unregister(name)`.
+**`service_unregister`.** Отправляет `service_on_unregister(name)`. Коды: `GWP_ERROR_INVALID_ARGUMENT` — `self` или `name` равен `NULL`; `GWP_ERROR_NOT_FOUND` — такого сервиса нет; `GWP_ERROR_ACCESS_DENIED` — сервис другого плагина; `GWP_ERROR_NOT_MAIN_THREAD` — вызов не с главного потока.
 
 **`service_get`.** Указатель на интерфейс или `NULL`: сервиса нет или его версия меньше `min_version`. В
 `out_version` (может быть `NULL`) — опубликованная версия, `0` без сервиса. Так можно отличить «нет сервиса» от

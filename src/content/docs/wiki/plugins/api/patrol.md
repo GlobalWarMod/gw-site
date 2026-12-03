@@ -1,6 +1,6 @@
 ---
 title: "Plugin API: патрульные пути"
-description: "Патрульный путь — именованная цепочка точек уровня (way-объекты редактора): по ним ходят патрули, walker, кемпер, sleeper, ими размечены места схем. В Lua это класс…"
+description: "Патрульный путь — именованная цепочка точек уровня (way-объекты редактора): по ним ходят патрули, walker, кемпер, sleeper, ими размечены места схем. В Lua это класс patrol(name)."
 sidebar:
   label: "Патрульные пути"
   order: 77
@@ -100,7 +100,7 @@ uint32_t  npc_patrol_path_name(GwpObjectId npc, char* out, uint32_t cap);
 | `GWP_ERROR_NOT_FOUND` | онлайн-объекта с id `npc` нет; у `npc_set_patrol_path` — на уровне нет пути с именем `name` |
 | `GWP_ERROR_INVALID_STATE` | уровень не загружен; у `npc_set_start_point` — у НПС нет патрульного пути |
 
-Тип пути `GWP_PATH_PATROL` ставит `npc_set_path_type`. Пока пути нет, НПС с этим типом стоит на месте: движок ждёт путь, а не обращается к пустому (раньше так падал и Lua).
+Тип пути `GWP_PATH_PATROL` ставит `npc_set_path_type`. Пока пути нет, НПС с этим типом стоит на месте: движок ждёт путь, а не обращается к пустому.
 
 **Порядок с `GWP_PATROL_START_POINT`:** сначала `npc_set_patrol_path`, потом `npc_set_start_point`. Новый путь сбрасывает стартовую точку, поэтому точка, заданная до смены пути, теряется. Без точки НПС с этим типом старта идёт к своей текущей позиции (как для недоступной точки), а движок на каждом обновлении пишет в лог его рестрикторы; в отладочной сборке срабатывает проверка. Тот же путь повторно (`npc_set_patrol_path` с тем же именем) точку не сбрасывает.
 
@@ -108,7 +108,7 @@ uint32_t  npc_patrol_path_name(GwpObjectId npc, char* out, uint32_t cap);
 
 | Событие | Схема | Аргументы | Когда |
 |---|---|---|---|
-| `npc_on_patrol_point` | `oII` | 0: НПС, 1: тип действия (`eActionTypeMovement`), 2: точка | менеджер патрульного пути пришёл в точку, сразу после Lua-колбэка `callback.patrol_path_in_point` объекта (`patrol_path_manager.cpp`, `select_point`) |
+| `npc_on_patrol_point` | `oII` | 0: НПС, 1: тип действия (`eActionTypeMovement`), 2: точка | менеджер патрульного пути пришёл в точку, сразу после Lua-колбэка `callback.patrol_path_in_point` объекта |
 | `npc_on_patrol_extrapolate` | `oI` | 0: НПС, 1: точка | на каждом вызове `extrapolate_path` («идти ли дальше точки»), до Lua-колбэка `set_patrol_extrapolate_callback`; наблюдатель: ответ остаётся за Lua и за `patrol_extrapolate_register` (страница "[Решения движка](../callbacks/)") |
 
 Оба события объявляются движком при первой надобности и отправляются только при подписчике: патрульных НПС много, аргументы без подписчика не собираются. Подписка на одного НПС — `event_subscribe_ex` с `GWP_SUBSCRIBE_OBJECT` (первый аргумент — НПС).

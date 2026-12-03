@@ -7,7 +7,7 @@ import { articles, formatDate, href, t, type Key, type Lang } from '../i18n';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
-const wiki = await wikiStats();
+const wiki = await wikiStats(lang);
 
 const paths: [string, Key, Key, Parameters<typeof Icon>[0]['name']][] = [
 	['wiki/addons/recipes/', 'wiki.p1.t', 'wiki.p1.d', 'puzzle'],
@@ -27,7 +27,7 @@ const sections: [Section, Parameters<typeof Icon>[0]['name'], string[]][] = [
 	<section class="wiki-hero">
 		<h1 class="page-title">{t(lang, 'wiki.title')}</h1>
 		<p class="page-lead">{t(lang, 'wiki.lead', { n: wiki.total })}</p>
-		{lang === 'en' && <p class="dim" style="margin:-12px 0 20px">{t(lang, 'wiki.notTranslated')}</p>}
+		{lang === 'en' && wiki.translated < wiki.total && <p class="dim" style="margin:-12px 0 20px">{t(lang, 'wiki.notTranslated')}</p>}
 		<SearchButton placeholder={t(lang, 'wiki.search')} />
 	</section>
 

@@ -125,11 +125,13 @@ end
 
 Да: `RegisterScriptCallback`, `UnregisterScriptCallback` и `SendScriptCallback` объявлены в `_g.script` и работают через шину событий движка. Есть и привычные `save_state` / `load_state`, `actor_on_first_update`, `npc_on_death_callback`, `on_key_press` и другие. `on_game_start()` модуля в корне `scripts\` вызывается при старте партии, как в Anomaly.
 
-Части событий Anomaly у нас никто не отправляет, например: `on_before_key_press`, `on_xml_read`, `on_option_change`, `ActorMenu_on_mode_changed`, `actor_on_interaction`, `server_entity_on_unregister`. (`on_console_execute(name, args)` и `on_localization_change(language)` шлёт движок с 2026-11-14 — после выполненной консольной команды и после смены языка; `GUI_on_show(name, class)` и `GUI_on_hide(name, class)` — когда окно показано и скрыто, см. "[Окна: GUI_on_show и GUI_on_hide](../../lua_api/#окна-gui_on_show-и-gui_on_hide)"; см. "[Консольные команды аддона](../../lua_api/#консольные-команды-аддона)"; `actor_on_sleep(hours, forced)` — как в Anomaly, плюс второй аргумент «принудительный сон» — и `actor_on_save` / `actor_on_load` без аргументов отправляются с 2026-11-14.) Подписка на такое событие ошибкой не считается, но обработчик не вызовется ни разу, а в логе будет одна строка:
+Части событий Anomaly у нас никто не отправляет, например: `on_before_key_press`, `on_xml_read`, `on_option_change`, `ActorMenu_on_mode_changed`, `actor_on_interaction`, `server_entity_on_unregister`. Подписка на такое событие ошибкой не считается, но обработчик не вызовется ни разу, а в логе будет одна строка:
 
 ```
-~ [events] Lua: subscription of undeclared event 'GUI_on_show' (declare it: axr_main intercepts, event_bus.declare, event_declare)
+~ [events] Lua: subscription of undeclared event 'on_xml_read' (declare it: axr_main intercepts, event_bus.declare, event_declare)
 ```
+
+Эти события есть: `on_console_execute(name, args)` (после выполненной консольной команды), `on_localization_change(language)`, `GUI_on_show(name, class)` и `GUI_on_hide(name, class)` ("[Окна: GUI_on_show и GUI_on_hide](../../lua_api/#окна-gui_on_show-и-gui_on_hide)"), `actor_on_sleep(hours, forced)` (второй аргумент — принудительный сон), `actor_on_save` и `actor_on_load` (без аргументов). Свои консольные команды — "[Консольные команды аддона](../../lua_api/#консольные-команды-аддона)".
 
 - Что есть — "[Список событий](../../../plugins/api/events_list/)". Нужного события нет — хук на функцию, которая это действие выполняет.
 - Своё событие объявляйте `event_bus.declare` и отправляйте `SendScriptCallback`.

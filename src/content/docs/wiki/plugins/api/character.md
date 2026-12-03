@@ -1,6 +1,6 @@
 ---
 title: "Plugin API: персонаж - деньги, отношения, характеристики"
-description: "Группа character: деньги, ранг, репутация, имя и группировка персонажа, личные отношения и отношения группировок, характеристики живых существ (здоровье, выносливость, радиация…"
+description: "Группа character: деньги, ранг, репутация, имя и группировка персонажа, отношения (личные и группировок), характеристики существ, диалог; события npc_on_before_hit, monster_on_before_hit, actor_on_before_hit_ex, relation_on_changed, relation_on_before_action."
 sidebar:
   label: "Персонаж"
   order: 63
@@ -11,36 +11,9 @@ importedUpdated: 2026-11-18
 характеристики живых существ (здоровье, выносливость, радиация и т.д.). На этой же странице — события
 `npc_on_before_hit`, `monster_on_before_hit`, `relation_on_changed` и `relation_on_before_action`.
 
-| Функция | Поток | Что делает |
-|---|---|---|
-| `character_money(id)` | главный | деньги персонажа (`obj:money()`); `0` — не персонаж (и монстр) |
-| `character_give_money(self, id, amount)` | главный | дать или (отрицательное `amount`) забрать деньги (`give_money`) |
-| `character_transfer_money(self, from, to, amount)` | главный | передать деньги от `from` к `to` (`transfer_money`) |
-| `character_rank(id)` | главный | ранг онлайн-персонажа или монстра; `INT32_MIN` — нет |
-| `character_reputation(id)` | главный | репутация онлайн-персонажа; `INT32_MIN` — нет |
-| `character_name(id, out, cap)` | главный | имя, которое показывает игра (`character_name()`) |
-| `character_set_rank(self, id, rank)` | главный | задать ранг, онлайн или офлайн |
-| `character_set_reputation(self, id, reputation)` | главный | задать репутацию, онлайн или офлайн |
-| `character_set_name(self, id, name)` | главный | задать имя, онлайн или офлайн |
-| `character_set_community(self, id, community)` | главный | сменить группировку, онлайн или офлайн |
-| `character_goodwill(from, to)` | главный | личное отношение `from` к `to` (`from:goodwill(to)`) |
-| `character_set_goodwill(self, from, to, goodwill)` | главный | задать личное отношение (`set_goodwill`) |
-| `character_force_goodwill(self, from, to, goodwill)` | главный | подобрать личное отношение так, чтобы итог стал `goodwill` (`force_set_goodwill`) |
-| `character_attitude(from, to)` | главный | итоговое отношение, по которому движок решает «друг / враг» (`general_goodwill`) |
-| `character_set_relation(self, from, to, relation)` | главный | сделать другом, нейтралом или врагом (`set_relation`) |
-| `community_exists(community)` | главный | `1` — группировка с таким именем есть |
-| `community_goodwill(community, who)` | главный | отношение группировки к персонажу |
-| `community_set_goodwill(self, community, who, goodwill)` | главный | задать отношение группировки к персонажу |
-| `community_change_goodwill(self, community, who, delta)` | главный | изменить отношение группировки к персонажу на `delta` |
-| `community_relation(from, to)` | главный | отношение группировки `from` к группировке `to` |
-| `community_set_relation(self, from, to, goodwill)` | главный | задать отношение группировки к группировке (не сохраняется движком) |
-| `creature_condition(id, condition)` | главный | характеристика существа `GWP_COND_*`; `-1.f` — нет |
-| `creature_set_condition(self, id, condition, value)` | главный | задать характеристику сразу (абсолютное значение) |
-| `creature_change_condition(self, id, condition, delta)` | главный | изменить характеристику на `delta`, как свойства Lua (`obj.health = delta`) |
-| `character_start_dialog(self, npc, disable_break)` | главный | актор начинает диалог с онлайн-персонажем, как по клавише «использовать» (`run_talk_dialog`) |
+Все функции группы вызываются только с главного потока. Функции, которые меняют игру, принимают `self` первым аргументом и отвечают кодом (см. "[Результат и ошибки](#результат-и-ошибки)"); функции-вопросы возвращают значение. Дальше функции разобраны по разделам: деньги, ранг и имя, личные отношения, группировки, характеристики существ, диалог.
 
-Проверка наличия: `GWP_API_HAS(api, creature_change_condition)`; `character_start_dialog` — `GWP_API_HAS(api, task_async)`
-(шаг 2026-11-14, см. "[Версии и совместимость](../versioning/)").
+Проверка наличия: `GWP_API_HAS(api, creature_change_condition)`; `character_start_dialog` — `GWP_API_HAS(api, task_async)` (шаг 2026-11-14, см. "[Версии и совместимость](../versioning/)").
 
 Связанные функции других групп: группировка онлайн-персонажа (`character_community`), отношение существа к
 существу (`creature_relation`), здоровье (`creature_health`, `creature_psy_health`) — в
@@ -58,8 +31,7 @@ importedUpdated: 2026-11-18
   `GWP_ERROR_INVALID_ARGUMENT`, функции чтения — значением «нет». Исключение — чтение ранга: у монстра он есть
   (из его ltx).
 - **Существо** (`creature_*`) — любое живое существо: актор, сталкер, монстр.
-- Функции-вопросы для неподходящего id возвращают значение «нет» из таблицы выше и в лог ничего не пишут. Вызов
-  не с главного потока возвращает то же значение и пишет `! [character] <функция> called outside the main thread, ignored`.
+- Функции-вопросы для неподходящего id возвращают значение «нет» из таблицы выше и в лог ничего не пишут. Вызов не с главного потока: функция-вопрос возвращает то же значение и пишет `! [character] <функция> called outside the main thread, ignored`, функция записи — `GWP_ERROR_NOT_MAIN_THREAD`.
 - Функции, которые меняют игру, принимают `self` первым и отвечают кодом (см. "[Результат и ошибки](#результат-и-ошибки)").
 
 ## Деньги
@@ -70,9 +42,7 @@ GwpResult character_give_money(const GwpPlugin* self, GwpObjectId id, int32_t am
 GwpResult character_transfer_money(const GwpPlugin* self, GwpObjectId from, GwpObjectId to, uint32_t amount);
 ```
 
-- Только **онлайн**-персонажи: актор, сталкер, торговец. `character_money` для всего остального — `0`.
-- Монстр — владелец инвентаря без профиля персонажа: `character_money` для него `0`, `character_give_money` и
-  `character_transfer_money` (монстр как `from` или `to`) — `GWP_ERROR_INVALID_ARGUMENT`.
+- Только **онлайн**-персонажи: актор, сталкер, торговец. Для всего остального `character_money` — `0`; запись для монстра (он не персонаж) — `GWP_ERROR_INVALID_ARGUMENT`.
 - `character_give_money` — `obj:give_money(amount)`. Отрицательное `amount` забирает деньги. Если у персонажа меньше,
   чем забирается, — `GWP_ERROR_INVALID_STATE`, сумма не меняется. Сумма больше 32 бит — `GWP_ERROR_INVALID_ARGUMENT`.
 - `character_transfer_money` — `from:transfer_money(amount, to)`. У `from` меньше `amount` —
@@ -161,11 +131,7 @@ GwpResult community_set_relation(const GwpPlugin* self, const char* from, const 
 
 Группировки задаются именами из `game_relations.ltx`: `"stalker"`, `"dolg"`, `"actor_dolg"` и т.д.
 
-**Храните имя (id) группировки, а не её номер.** Список группировок перечитывается при каждой сборке контента в
-главном меню: аддон может добавить группировку или изменить их порядок, и внутренние индексы движка после смены
-контента могут стать другими. Плагин, загруженный при старте игры, проходит `on_load` ещё на данных базы, до
-монтирования аддонов. Поэтому свои таблицы «по группировкам» плагин держит с ключом-именем и строит их при старте
-партии (`alife_on_start`), а не в `on_load`:
+**Храните имя группировки, а не её номер.** Список группировок перечитывается при каждой сборке контента в главном меню: аддон может добавить группировку или изменить порядок, и внутренние индексы движка после смены контента станут другими. Поэтому свои таблицы «по группировкам» ведите с ключом-именем и стройте при старте партии (`alife_on_start`), а не в `on_load`: плагин, загруженный при старте игры, проходит `on_load` ещё на данных базы, до монтирования аддонов.
 
 ```cpp
 // Свои множители награды по группировкам. Ключ - имя: его движок понимает при любом наборе аддонов,
@@ -183,32 +149,15 @@ void OnAlifeStart()                                    // из подписки 
 ```
 
 - `community_exists` — `1` для известного имени.
-- `community_goodwill` — `relation_registry.community_goodwill(community, who)`: как группировка относится к
-  персонажу (онлайн или офлайн). `0` — неизвестная группировка или отношение не задавали.
-- `community_set_goodwill` / `community_change_goodwill` — `set_community_goodwill` / `change_community_goodwill`.
-  Итог ограничивается пределами `community_goodwill_limits`. `who` должен быть ALife-персонажем. Само значение
-  (`goodwill`) и прибавка (`delta`) — в диапазоне `-1000000 .. 1000000`, иначе `GWP_ERROR_INVALID_ARGUMENT`.
-- `community_relation` — `relation_registry.community_relation(from, to)`. Отношение **направленное**: `(a, b)` и
-  `(b, a)` — два разных значения. `0` — неизвестное имя.
-- `community_set_relation` — `set_community_relation`: задаёт одно направление `from → to`. Значение — в диапазоне
-  `-1000000 .. 1000000`, иначе `GWP_ERROR_INVALID_ARGUMENT`.
-- **До загрузки данных группировок данных нет.** Плагины грузятся на старте игры раньше, чем движок читает
-  группировки, их отношения, ранги и профили (это происходит до построения главного меню). Поэтому в `on_init` плагина,
-  загруженного на старте, `community_exists` возвращает `0`, `community_goodwill` и `community_relation` — `0`, а
-  `community_set_relation`, `community_set_goodwill`, `community_change_goodwill` и `character_set_community` —
-  `GWP_ERROR_INVALID_STATE`. Читайте группировки по событию `addons_content_applied` или позже (`alife_on_start`).
+- `community_goodwill` — `relation_registry.community_goodwill(community, who)`: как группировка относится к персонажу (онлайн или офлайн). `0` — неизвестная группировка или отношение не задавали.
+- `community_set_goodwill` / `community_change_goodwill` — `set_community_goodwill` / `change_community_goodwill`. Итог ограничивается пределами `community_goodwill_limits`. `who` должен быть ALife-персонажем. Значение и прибавка — в диапазоне `-1000000 .. 1000000`, иначе `GWP_ERROR_INVALID_ARGUMENT`.
+- `community_relation` — `relation_registry.community_relation(from, to)`. Отношение **направленное**: `(a, b)` и `(b, a)` — разные значения. `0` — неизвестное имя.
+- `community_set_relation` — `set_community_relation`: задаёт одно направление `from → to`. Значение — в диапазоне `-1000000 .. 1000000`, иначе `GWP_ERROR_INVALID_ARGUMENT`.
+- **До загрузки данных группировок данных нет.** Плагины грузятся на старте раньше, чем движок читает группировки, их отношения, ранги и профили. Поэтому в `on_init` плагина, загруженного на старте, `community_exists`, `community_goodwill` и `community_relation` возвращают `0`, а `community_set_relation`, `community_set_goodwill`, `community_change_goodwill` и `character_set_community` — `GWP_ERROR_INVALID_STATE`. Читайте группировки по событию `addons_content_applied` или позже (`alife_on_start`).
 
-**Таблица отношений группировок к группировкам движком не сохраняется.** Она собирается из конфигов (вместе с
-файлами аддонов) при каждой сборке контента — на старте игры до построения меню, при смене слота или пака в меню — и
-живёт в памяти процесса: загрузка сейва её не восстанавливает, к значениям конфигов её возвращает только
-`relation_registry.reset_relations_to_default()` (событие `relation_on_changed` с видом `reset`). Плагин, который
-меняет эту таблицу, хранит свои изменения сам (`save_write`, см. "[Данные в сейве](../save/)")
-и повторяет их после каждой загрузки — см. "[Пример: отношения группировок в сейве](#пример-отношения-группировок-в-сейве)".
+**Таблицу «группировка к группировке» движок не сохраняет.** Она собирается из конфигов (вместе с файлами аддонов) при каждой сборке контента — на старте игры до построения меню, при смене слота или пака в меню — и живёт в памяти процесса: загрузка сейва её не восстанавливает, к конфигам её возвращает только `relation_registry.reset_relations_to_default()` (событие `relation_on_changed` с видом `reset`). Плагин, который меняет эту таблицу, хранит свои изменения сам (`save_write`, см. "[Данные в сейве](../save/)") и повторяет их после каждой загрузки — см. "[Пример: отношения группировок в сейве](#пример-отношения-группировок-в-сейве)".
 
-Скрипты мода ведут свою таблицу так же: `game_relations.set_factions_community_num_save` пишет пары в переменные
-сейва актора, а Lua-событие `on_game_load` (оно приходит при спавне актора, после `alife_on_after_load`)
-восстанавливает их. Если плагин меняет те же пары, повторяйте свои значения позже — в `actor_on_spawn`. На новой игре
-`util_relations` при первом обновлении актора сбрасывает таблицу к конфигам и заново применяет свою.
+Скрипты мода ведут свою таблицу так же: `game_relations.set_factions_community_num_save` пишет пары в переменные сейва актора, а Lua-событие `on_game_load` (оно приходит при спавне актора, после `alife_on_after_load`) восстанавливает их. Если плагин меняет те же пары, повторяйте свои значения позже — в `actor_on_spawn`. На новой игре `util_relations` при первом обновлении актора сбрасывает таблицу к конфигам и заново применяет свою. Lua-аддоны для этого используют `addons.relations.*` ("[Отношения группировок](../../../addons/lua_api/#отношения-группировок)"): база сохраняет их записи и снимает запись, когда пару меняет кто-то другой (по `relation_on_changed`, в том числе плагин).
 
 Отношения группировки к персонажу (`community_goodwill`) хранятся в реестре отношений ALife и сохраняются вместе с ним.
 
@@ -696,40 +645,20 @@ bool InitRelations(RelationsState& state, const GwpEngineApi* api, const GwpPlug
 
 ## Правила
 
-- Ранг, репутацию, имя и группировку офлайн-персонажа меняйте функциями этой группы: они пишут серверный объект,
-  и значение доживает до спавна и сейва. Читать офлайн — `alife_object_rank` / `alife_object_community`.
-- Для эффекта «как в Lua» (`obj.health = delta`) используйте `creature_change_condition`; для точного значения —
-  `creature_set_condition`.
-- Сытость актора читайте через `creature_condition(id, GWP_COND_SATIETY)`, не через Lua `obj.satiety`.
-- Изменения таблицы группировок к группировкам храните сами и повторяйте после загрузки.
-- В обработчике `npc_on_before_hit` / `monster_on_before_hit` читайте текущий результат, а не аргумент 1, и не
-  затирайте `false` другого подписчика. Не пишите `true` или `nil` «на всякий случай»: это вернёт исходную силу и
-  перечеркнёт чужое число.
-- Чтобы хит не нанёс урона, отменяйте его (`false`): сила `<= 0` тоже отменяет хит целиком, а «хита без урона» не
-  бывает — движок добавляет урон сам после события.
-- Новую силу в нативном обработчике пишите `set_result_number` (или напрямую в `GwpValue` с типом `GWP_T_NUMBER`),
-  а не `set_result`: у него есть только перегрузка для `bool`.
-- `relation_on_changed` приходит и на изменения, которые движок делает сам (хит, убийство): обработчик должен быть
-  дешёвым. Меняя отношение внутри обработчика, помните о повторном входе в событие (предел вложенности — 32).
+- Ранг, репутацию, имя и группировку офлайн-персонажа меняйте функциями этой группы: они пишут серверный объект, и значение доживает до спавна и сейва. Читать офлайн — `alife_object_rank` / `alife_object_community`.
+- «Как в Lua» (`obj.health = delta`) — `creature_change_condition`; точное значение — `creature_set_condition`. Сытость актора читайте через `creature_condition(id, GWP_COND_SATIETY)`, не через Lua `obj.satiety`.
+- Движок не сохраняет таблицу «группировка к группировке» и верхние границы здоровья и выносливости: храните их сами и задавайте заново после загрузки или спавна.
+- В обработчиках `npc_on_before_hit` / `monster_on_before_hit` читайте текущий результат, а не аргумент 1, и не затирайте `false` другого подписчика. Не пишите `true` или `nil` «на всякий случай»: это вернёт исходную силу и перечеркнёт чужое число. Новую силу пишите `set_result_number` (или напрямую в `GwpValue` с типом `GWP_T_NUMBER`), а не `set_result`: у него есть только перегрузка для `bool`.
+- Чтобы хит не нанёс урона, отменяйте его (`false` или сила `<= 0`): «хита без урона» не бывает, движок добавляет урон сам после события.
+- `relation_on_changed` приходит и на изменения, которые делает сам движок (хит, убийство): обработчик должен быть дешёвым. Меняя отношение внутри обработчика, помните о повторном входе в событие (предел вложенности — 32).
 - Значения отношений, которые пишет плагин, — в диапазоне `-1000000 .. 1000000`.
-- Верхние границы здоровья и выносливости не сохраняются: задавайте их заново после спавна или загрузки.
 
 ## Отличия от Lua
 
-- Lua-метод на объекте не того класса пишет ошибку скрипта и возвращает что-то по умолчанию; функции группы отвечают
-  кодом или значением «нет» без записи в лог.
-- Неизвестная группировка в Lua `relation_registry.community_goodwill` / `set_community_goodwill` /
-  `community_relation` / `set_community_relation` — вылет игры (`R_ASSERT` «item not found»); здесь —
-  `GWP_ERROR_INVALID_ARGUMENT` или `0`.
-- `character_set_relation` с `GWP_RELATION_WORST_ENEMY` отклоняется; Lua `set_relation` на нём падает.
-  `character_set_relation` работает и для офлайн-персонажей, Lua-метод — только для онлайн-объектов.
-- `character_set_name` пишет и серверный объект: имя переживает сейв и уход в офлайн. Lua `set_character_name`
-  меняет только клиентский объект.
-- Ранг, репутацию, имя и группировку можно задать офлайн-персонажу; Lua-методы `game_object` есть только у
-  онлайн-объектов.
+- Lua-метод на объекте не того класса пишет ошибку скрипта; функции группы отвечают кодом или значением «нет» без записи в лог.
+- Неизвестная группировка в Lua `relation_registry.community_goodwill` / `set_community_goodwill` / `community_relation` / `set_community_relation` — вылет игры (`R_ASSERT` «item not found»); здесь — `GWP_ERROR_INVALID_ARGUMENT` или `0`.
+- `character_set_relation` с `GWP_RELATION_WORST_ENEMY` отклоняется (Lua на нём падает) и работает для офлайн-персонажей (Lua-метод — только для онлайн-объектов).
+- `character_set_name` пишет и серверный объект: имя переживает сейв и уход в офлайн (Lua `set_character_name` меняет только клиентский объект). Ранг, репутацию, имя и группировку можно задать и офлайн-персонажу; Lua-методы `game_object` есть только у онлайн-объектов.
 - `character_give_money` не уводит сумму ниже нуля: при нехватке — `GWP_ERROR_INVALID_STATE`, сумма не меняется.
-- Lua `obj.satiety` всегда `1`; `creature_condition` возвращает настоящую сытость актора.
-- Lua-свойства (`obj.health = x` и т.д.) — прибавки на следующем обновлении; `creature_change_condition` повторяет
-  это поведение, `creature_set_condition` задаёт абсолютное значение сразу.
-- `npc_on_before_hit` / `monster_on_before_hit` приходят **до** урона и позволяют изменить или отменить хит;
-  Lua-колбэки `npc_on_hit_callback` / `monster_on_hit_callback` приходят уже после.
+- Lua `obj.satiety` всегда `1`; `creature_condition` возвращает настоящую сытость актора. Lua-свойства (`obj.health = x`) — прибавки на следующем обновлении: так же работает `creature_change_condition`, а `creature_set_condition` задаёт абсолютное значение сразу.
+- `npc_on_before_hit` / `monster_on_before_hit` приходят **до** урона и позволяют изменить или отменить хит; Lua-колбэки `npc_on_hit_callback` / `monster_on_hit_callback` — уже после.

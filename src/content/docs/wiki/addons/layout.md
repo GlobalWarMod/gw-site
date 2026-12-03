@@ -130,8 +130,6 @@ atom:scripts\ranks.script|ranks.parse_ranks = test_merge_d
 
 `load_after` — мягкий порядок: «если эти аддоны установлены, встать после них».
 
-> Поведение новое: раньше `load_after` был зарезервирован, и движок только писал `~ [addon:<id>] [addon] load_after is not supported by this engine yet, ignored`. На таких движках порядок не меняется — если без этого порядка ваш аддон ломается, используйте `depends`.
-
 ```ini
 [addon]
 id         = my_balance

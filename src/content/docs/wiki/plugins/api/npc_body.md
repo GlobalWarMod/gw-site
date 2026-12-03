@@ -9,9 +9,9 @@ importedUpdated: 2026-11-18
 
 Группа доступна с версии **0.1**.
 
-Как сталкер двигается и держит тело: тип движения (стоять, идти, бежать), поза (стоя, присев), психическое состояние (спокоен, в опасности, в панике), тип пути. Этим управляет менеджер состояний: его экшены выставляют состояние (`state_mgr_movement.script`, `state_mgr_bodystate.script`, `state_mgr_mental.script`), а эвалюаторы сравнивают нужное состояние с тем, к которому НПС уже переходит (`target_movement_type`, `target_body_state`, `target_mental_state`). Функции группы нужны плагину, который делает то же самое в C++ — например, в экшенах "[своего планировщика](../goap/#свои-планировщики-плагина)".
+Как сталкер двигается и держит тело: тип движения (стоять, идти, бежать), поза (стоя, присев), психическое состояние (спокоен, в опасности, в панике), тип пути. Этим управляет менеджер состояний (`state_mgr_movement.script`, `state_mgr_bodystate.script`, `state_mgr_mental.script`): экшены выставляют состояние, а эвалюаторы сравнивают нужное с тем, к которому НПС уже переходит (`target_movement_type`, `target_body_state`, `target_mental_state`). Функции группы нужны плагину, который делает то же в C++ — например, в экшенах "[своего планировщика](../goap/#свои-планировщики-плагина)".
 
-Каждая функция вызывает **тот же метод движка**, что и Lua-вызов, который она заменяет (`CScriptGameObject` — объект `game_object` скриптов), поэтому движок делает ровно то же, что для Lua, со всеми своими проверками. До вызова хост проверяет то, о чём Lua-метод только написал бы в лог: поток, класс объекта, значение из списка. Неверный вызов возвращает значение по умолчанию или точный код ошибки (см. "[Общие правила](#общие-правила)") — без ошибки скрипта в логе.
+Каждая функция вызывает **тот же метод движка**, что и заменяемый Lua-вызов, поэтому движок делает то же, что для Lua. До вызова хост проверяет то, о чём Lua-метод только написал бы в лог: поток, класс объекта, значение из списка. Неверный вызов возвращает значение по умолчанию или точный код ошибки (см. "[Общие правила](#общие-правила)") — без ошибки скрипта в логе.
 
 Обёртки в `gwp::Plugin` для этой группы нет: плагин зовёт сырые функции через `api()` (см. "[Пример](#пример)").
 
@@ -108,7 +108,7 @@ GwpResult npc_enable_movement(const GwpPlugin* self, GwpObjectId npc, int enable
 - `npc_movement_enabled` — `npc:movement_enabled()`: `1`, если НПС вообще может ходить.
 - `npc_enable_movement` — `npc:movement_enabled(enable)`: разрешить (`enable != 0`) или запретить движение.
 
-Не НПС: `0` / `GWP_ERROR_INVALID_ARGUMENT` (объекта нет онлайн — `GWP_ERROR_NOT_FOUND`, остальные коды — см. "[Общие правила](#общие-правила)").
+Не НПС: `0` / `GWP_ERROR_INVALID_ARGUMENT` (остальные коды — "[Общие правила](#общие-правила)").
 
 ## special_danger_move и патрульный путь
 
@@ -123,7 +123,7 @@ GwpResult npc_inactualize_patrol_path(const GwpPlugin* self, GwpObjectId npc);
 - `npc_special_danger_move` / `npc_set_special_danger_move` — `npc:special_danger_move()` и `npc:special_danger_move(value)`: «опасный» вариант анимаций ходьбы. Менеджер состояний включает его для состояний с полем `special_danger_move` в `state_lib` и выключает для остальных (`state_mgr.script`).
 - `npc_inactualize_patrol_path` — `npc:inactualize_patrol_path()`: патрульный путь пересоберётся на следующем обновлении. Менеджер состояний зовёт его, когда НПС уходит в простой, перед `set_path_type(game_object.level_path)`.
 
-Не онлайн-сталкер: `0` / `GWP_ERROR_INVALID_ARGUMENT` (объекта нет онлайн — `GWP_ERROR_NOT_FOUND`, остальные коды — см. "[Общие правила](#общие-правила)").
+Не онлайн-сталкер: `0` / `GWP_ERROR_INVALID_ARGUMENT` (остальные коды — "[Общие правила](#общие-правила)").
 
 ## npc_accessible
 
@@ -147,7 +147,7 @@ if (!api->npc_accessible(npc, vertex))
 
 ## Путь НПС
 
-Куда и как идёт сталкер — сеттеры движения экшенов схем (`reach_task`, анимточка, укрытие, солдаты патруля). Каждая функция зовёт тот же метод `CScriptGameObject`, что и Lua. То, что Lua только пишет в лог (не тот объект, значение вне списка, невалидная вершина), здесь отклоняется с `GWP_ERROR_INVALID_ARGUMENT` (объекта нет онлайн — `GWP_ERROR_NOT_FOUND`, остальные коды — см. "[Общие правила](#общие-правила)") и без ошибки скрипта в логе. То, на чём Lua падает, отклоняется тоже.
+Куда и как идёт сталкер — сеттеры движения экшенов схем (`reach_task`, анимточка, укрытие, солдаты патруля). Каждая функция зовёт тот же метод `CScriptGameObject`, что и Lua. То, что Lua только пишет в лог (не тот объект, значение вне списка, невалидная вершина), или на чём он падает, здесь отклоняется с `GWP_ERROR_INVALID_ARGUMENT` (объекта нет онлайн — `GWP_ERROR_NOT_FOUND`, остальные коды — "[Общие правила](#общие-правила)") и без ошибки скрипта в логе.
 
 Значения `GWP_DETAIL_PATH_*` и `GWP_ALIFE_MOVEMENT_*` — в "[Константах](#константы)".
 
@@ -175,7 +175,7 @@ uint32_t  npc_dest_game_vertex(GwpObjectId npc);
 | `npc_set_dest_level_vertex` | `set_dest_level_vertex_id(v)` | отклоняет и вершину, которую не пускают рестрикторы НПС: Lua пишет «not accessible by its restrictors» и оставляет старую цель. Невалидная вершина и запрещённая рестрикторами — `GWP_ERROR_INVALID_ARGUMENT`, у уровня нет AI-графа — `GWP_ERROR_INVALID_STATE` |
 | `npc_set_dest_game_vertex` | `set_dest_game_vertex_id(v)` | вершина глобального графа (идти на другую локацию или в другой её край). Невалидная вершина — `GWP_ERROR_INVALID_ARGUMENT`, глобального графа нет — `GWP_ERROR_INVALID_STATE` |
 | `npc_set_desired_position` | `set_desired_position(pos)` | `NULL` — `set_desired_position()`, сброс; позиция с NaN или бесконечностью — `GWP_ERROR_INVALID_ARGUMENT` |
-| `npc_set_desired_direction` | `set_desired_direction(dir)` | `NULL` — сброс; нулевой вектор отклоняется (Lua пишет в лог и всё равно ставит нулевое направление — эта ошибка движка не перенесена), остальные нормализуются один раз, как в Lua вне режима ТЧ |
+| `npc_set_desired_direction` | `set_desired_direction(dir)` | `NULL` — сброс; нулевой вектор и NaN/бесконечность отклоняются (Lua на нулевом пишет в лог и всё равно ставит его — эта ошибка движка не перенесена), остальные нормализуются один раз, как в Lua вне режима ТЧ |
 | `npc_set_detail_path_type` | `set_detail_path_type(move.line)` | `GWP_DETAIL_PATH_*` |
 | `npc_set_movement_selection_type` | `set_movement_selection_type(game_object.alifeMovementType*)` | Lua-метод падает на не-сталкере, здесь — отказ |
 | `npc_path_type` | `path_type()` | `GWP_PATH_*`; `GWP_PATH_NONE` для не того объекта |
@@ -240,8 +240,7 @@ void commander_go_to(const GwpEngineApi* api, const GwpPlugin* self, GwpObjectId
     // Своя вершина глобального графа против вершины цели: разные - идти по глобальному графу,
     // та же - по пути уровня в точку цели.
     // Цель может быть офлайн (другая локация), поэтому её вершину берём у серверного объекта (группа alife),
-    // а свою - у онлайн-объекта НПС: object_game_vertex = obj:game_vertex_id() в Lua
-    // (до переименования функция называлась object_game_vertex_id).
+    // а свою - у онлайн-объекта НПС: object_game_vertex = obj:game_vertex_id() в Lua.
     const uint32_t target_game_vertex = api->alife_object_game_vertex(target);
     if (api->object_game_vertex(npc) != target_game_vertex)
     {
@@ -451,4 +450,4 @@ void go_idle(const State* s, GwpObjectId npc)
 
 Константы: `GWP_MOVEMENT_*`, `GWP_BODY_*`, `GWP_MENTAL_*`, `GWP_PATH_*`, `GWP_DETAIL_PATH_*`, `GWP_ALIFE_MOVEMENT_*`, `GWP_STALKER_SOUND_*`, `GWP_INVALID_GAME_VERTEX`.
 
-Функции — в конце `GwpEngineApi`, версия 0.1. Проверка наличия группы: `GWP_API_HAS(api, npc_inactualize_patrol_path)`; `npc_accessible` — `GWP_API_HAS(api, npc_accessible)`; путь НПС — `GWP_API_HAS(api, object_game_vertex)` (до переименования — `object_game_vertex_id`), куда ведёт путь — `GWP_API_HAS(api, npc_dest_game_vertex)`, патрульный путь НПС — `GWP_API_HAS(api, npc_patrol_path_name)`; поза, звук и снайпер — `GWP_API_HAS(api, npc_set_sniper_update_rate)`, целевые типы пути — `GWP_API_HAS(api, npc_target_detail_path_type)`.
+Функции — в конце `GwpEngineApi`, версия 0.1. Наличие проверяйте так: группа в целом — `GWP_API_HAS(api, npc_inactualize_patrol_path)`; `npc_accessible` — `GWP_API_HAS(api, npc_accessible)`; путь НПС — `GWP_API_HAS(api, object_game_vertex)`; куда ведёт путь — `GWP_API_HAS(api, npc_dest_game_vertex)`; патрульный путь НПС — `GWP_API_HAS(api, npc_patrol_path_name)`; поза, звук и снайпер — `GWP_API_HAS(api, npc_set_sniper_update_rate)`; целевые типы пути — `GWP_API_HAS(api, npc_target_detail_path_type)`.

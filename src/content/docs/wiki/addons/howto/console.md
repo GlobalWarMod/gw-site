@@ -93,7 +93,7 @@ g_level_pack
   пак, который выберется при следующем запуске (user.ltx)
 ```
 
-- Провайдер не выбирается — смотрите `slot_list` и строки `[slots]` в логе: аддон не `active`, неверный `files` или слот `save_bound` во время игры. Остальные слоты в игре принимают выбор: живой слот (`apply = live`) меняется сразу, прочие — после выхода в главное меню.
+- Провайдер не выбирается — смотрите `slot_list` и строки `[slots]` в логе: аддон не `active`, неверный `files` или слот `save_bound` во время игры.
 
 Подробнее: [Выбор провайдера](../../slots/#выбор-провайдера), [Пак локаций](../location_pack/).
 
@@ -190,27 +190,9 @@ xrEngine.exe -addon_dir "D:\work\my_addons" -logs -addon_strict
 
 ## Можно ли добавить свою консольную команду?
 
-Да. Из Lua — `addons.register_command(name, fn, help)` в `on_load`: команда появляется в консоли (с дополнением по `Tab` и подсказкой), `fn(args)` получает строку после имени.
+Да. Из Lua — `addons.register_command(name, fn, help)` в `on_load`: команда появляется в консоли (с дополнением по `Tab` и подсказкой), `fn(args)` получает строку после имени. Рабочий пример — "[Можно ли добавить свою консольную команду?](../lua_gameplay/#можно-ли-добавить-свою-консольную-команду)".
 
-```lua
--- my_addon_main.script (модуль точки входа)
-function on_load(ctx)
-  -- "my_addon_where": напечатать в лог позицию актора; args здесь не нужны
-  addons.register_command("my_addon_where", function(args)
-    if not db.actor then
-      return -- консоль работает и в главном меню, где актора нет
-    end
-    local p = db.actor:position()
-    utils.debug("my_addon_where: %.1f %.1f %.1f (%s)", p.x, p.y, p.z, level.name())
-  end, "st_my_addon_cmd_where_help") -- подсказка консоли: id строки
-end
-```
-
-```
-my_addon_where
-```
-
-- Имя — `a-z 0-9 _`, начинайте с id аддона. Команду движка или плагина заменить нельзя (`false, "exists"`).
+- Имя — `a-z 0-9 _`, 2–63 символа, первая — буква или `_`; начинайте с id аддона. Команду движка или плагина заменить нельзя (`false, "exists"`).
 - `addon_reload my_addon` снимает команды аддона и регистрирует их заново его `on_load` — правьте функцию и перезагружайте без перезапуска игры.
 - Ошибка Lua в команде — строка `! [addon:<id>] console command '<имя>' failed:` со стеком в логе.
 - Все команды аддонов — `run_string printf("%s", #addons.list_commands())` или `addons.list_commands()` из своего кода.

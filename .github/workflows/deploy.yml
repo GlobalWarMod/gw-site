@@ -41,6 +41,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run check:links
+      # English wiki: the headings follow the Russian pages 1:1 and the anchors of links are the English ones
+      - run: python3 scripts/i18n_anchors.py --check
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

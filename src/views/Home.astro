@@ -16,7 +16,7 @@ interface Props { lang: Lang }
 const { lang } = Astro.props;
 
 const [media, launcher, releases, news, addons, wiki] = await Promise.all([
-	getMedia(lang), getLauncher(), getModReleases(), getNews(lang), getAddons(lang), wikiStats(),
+	getMedia(lang), getLauncher(), getModReleases(), getNews(lang), getAddons(lang), wikiStats(lang),
 ]);
 const dev = media.get('Global War Dev');
 const tagline = dev?.tagline ?? '';

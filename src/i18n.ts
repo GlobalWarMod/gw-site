@@ -316,7 +316,7 @@ const en: typeof ru = {
 	'wiki.sec.develop': 'For the mod team: environment, repositories, builds.',
 	'wiki.allIn': 'All articles of the section',
 	'wiki.recent': 'Recently updated',
-	'wiki.notTranslated': 'The wiki is in Russian for now.',
+	'wiki.notTranslated': 'Some articles are not translated yet: they are shown in Russian.',
 
 	'nf.title': 'Only anomalies here',
 	'nf.text': 'The page does not exist: it was moved or renamed. Try the search or go to the home page.',
