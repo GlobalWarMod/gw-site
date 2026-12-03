@@ -188,7 +188,7 @@ starlight-toc a[aria-current='true'] { color: var(--c-amber-hi) !important; }
    text starts right after the menu and the TOC follows the text, the spare room of a wide screen goes to the right.
    --gw-left / --gw-content / --gw-right are px values the visitor set (localStorage), else the defaults below. */
 @media (min-width: 72rem) {
-	:root[data-has-sidebar] { --sl-sidebar-width: var(--gw-left, 18.75rem); --sl-content-pad-x: 2rem; }
+	:root[data-has-sidebar] { --sl-sidebar-width: var(--gw-left, 26rem); --sl-content-pad-x: 2rem; }
 	:root[data-has-sidebar] .sl-container { margin-inline: 0; max-width: var(--gw-content, 64rem); }
 	:root[data-has-sidebar] .main-pane { width: min(100%, calc(var(--gw-content, 64rem) + 2 * var(--sl-content-pad-x))); }
 	:root[data-has-sidebar][data-has-toc] .main-pane {
