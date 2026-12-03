@@ -6,7 +6,10 @@ import { SITE_URL, SITE_BASE, SITE_REPO, COMMUNITY } from './site.config.mjs';
 export default defineConfig({
 	site: SITE_URL,
 	base: SITE_BASE,
-	trailingSlash: 'always',
+	// 'ignore': /gw-site/wiki and /gw-site/wiki/ both open the page, an unknown address gets the site 404 in dev and
+	// preview too ('always' answers a path without the slash with the Astro stub page). Links are still written
+	// with the slash; GitHub Pages adds it itself.
+	trailingSlash: 'ignore',
 	integrations: [
 		starlight({
 			title: 'Global War',
