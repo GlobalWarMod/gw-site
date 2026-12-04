@@ -32,6 +32,7 @@ The pages below are built as questions and answers: the list of questions on a p
 | [Addon conflicts](conflicts/) | how to see a conflict, who wins, player rules, a compatibility patch |
 | [Two addons change one weapon](weapon_conflicts/) | one section, models and textures in two addons, merging scopes and attachments, both versions of a weapon, a compatibility addon |
 | [Installation and publishing](publish_install/) | manual installation, -addon_dir, checking, the catalog, updating and rolling back, plugins on the player's side |
+| [Publish with the Workshop](workshop/) | launcher: create an addon from the template, test in the game, catalog request, publishing a version |
 | [Spawning in the world](world_spawn/) | your own squads, stashes, and objects in the world without a location pack |
 | [A smart terrain from an addon](runtime_smart/) | your own smart terrain in a running game: type, jobs without paths, the save, removal, a surge shelter, the name; the ready-made API of the "Base building" addon |
 | [Level layout for a mode](level_layout/) | points, areas, bounds, routes, patrols, and decor in one ltx file from the gwd_level_editor editor; `rules.layout`, DLTX for patrols, use in code and in NPC logic |
