@@ -22,6 +22,8 @@ const issues = a.source ? `${a.source}/issues` : null;
 <SitePage title={a.name} description={a.summary}>
 	<section style="padding-top:8px">
 		<div class="crumbs"><a href={href(lang, 'addons/')}>{t(lang, 'addons.title')}</a><Icon name="chev" size={12} /><span>{a.name}</span></div>
+		<!-- head and body on the left, the install box and the side boxes on the right; on a phone: head, side, body -->
+		<div class="addon-page">
 		<div class="addon-head">
 			{cover
 				? <div class="cover ph" style={`background-image:url('${cover}')`}></div>
@@ -36,6 +38,8 @@ const issues = a.source ? `${a.source}/issues` : null;
 				{a.summary && <p class="summary">{a.summary}</p>}
 				{v?.breaks_saves && <div class="tags"><span class="chip amber"><Icon name="warn" size={12} />{t(lang, 'addons.breaksSaves')}</span></div>}
 			</div>
+		</div>
+		<aside class="addon-side">
 			<div class="install-box chamfer">
 				{v && <div class="ver"><span class="dim">{t(lang, 'addons.version')}</span><b>{v.v}</b></div>}
 				{v && !games && <div class="game-warn"><Icon name="warn" /><div><b>{t(lang, 'addons.noGame')}</b><span>{t(lang, 'addons.noGame.hint')}</span></div></div>}
@@ -49,10 +53,22 @@ const issues = a.source ? `${a.source}/issues` : null;
 					{a.source && <><dt>{t(lang, 'addons.source')}</dt><dd><a href={a.source} rel="noopener">GitHub</a></dd></>}
 				</dl>
 			</div>
-		</div>
+			{deps.length > 0 && (
+				<div class="side-box chamfer">
+					<h4>{t(lang, 'addons.depends')}</h4>
+					<dl class="facts">{deps.map(([k, val]) => <><dt>{t(lang, k)}</dt><dd class="mono">{val}</dd></>)}</dl>
+				</div>
+			)}
+			{issues && (
+				<div class="side-box chamfer">
+					<h4>{t(lang, 'addons.bug')}</h4>
+					<p class="muted" style="margin:0 0 12px;font-size:14px">{t(lang, 'addons.bug.text')}</p>
+					<a class="btn sm full" href={issues} rel="noopener"><Icon name="github" size={16} />{t(lang, 'addons.bug.btn')}</a>
+				</div>
+			)}
+		</aside>
 
-		<div class="two-col" style="margin:28px 0 40px">
-			<div>
+		<div class="addon-body">
 				{desc && <div class="prose" set:html={desc} />}
 				{a.screenshots.length > 0 && (
 					<div class="addon-shots"><Gallery shots={a.screenshots} lang={lang} label={a.name} /></div>
@@ -77,22 +93,7 @@ const issues = a.source ? `${a.source}/issues` : null;
 						</table>
 					</>
 				)}
-			</div>
-			<aside>
-				{deps.length > 0 && (
-					<div class="side-box chamfer">
-						<h4>{t(lang, 'addons.depends')}</h4>
-						<dl class="facts">{deps.map(([k, val]) => <><dt>{t(lang, k)}</dt><dd class="mono">{val}</dd></>)}</dl>
-					</div>
-				)}
-				{issues && (
-					<div class="side-box chamfer">
-						<h4>{t(lang, 'addons.bug')}</h4>
-						<p class="muted" style="margin:0 0 12px;font-size:14px">{t(lang, 'addons.bug.text')}</p>
-						<a class="btn sm full" href={issues} rel="noopener"><Icon name="github" size={16} />{t(lang, 'addons.bug.btn')}</a>
-					</div>
-				)}
-			</aside>
+		</div>
 		</div>
 	</section>
 </SitePage>

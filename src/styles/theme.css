@@ -427,6 +427,13 @@ html.gg-lock { overflow: hidden; }
 .gw .input input::placeholder { color: var(--c-text-3); }
 .gw .select { height: 38px; padding: 0 30px 0 12px; background: #0f1112; border: 1px solid var(--c-line); color: var(--c-text-2); font: inherit; font-size: 14px; }
 
+/* the addon page: head + body on the left, the side column spans both rows (`1fr` takes its extra height, so the
+   body starts right under the head, not under the install box); a phone: head, side, body */
+.gw .addon-page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto 1fr; grid-template-areas: 'head side' 'body side'; column-gap: 32px; margin-bottom: 40px; }
+.gw .addon-page > .addon-head { grid-area: head; }
+.gw .addon-page > .addon-side { grid-area: side; align-self: start; display: flex; flex-direction: column; gap: 20px; }
+.gw .addon-page > .addon-body { grid-area: body; min-width: 0; padding-top: 20px; }
+.gw .addon-side .side-box { margin: 0; }
 .gw .two-col { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
 .gw .side-box { padding: 20px 20px 22px; }
 .gw .side-box + .side-box { margin-top: 16px; }
@@ -504,7 +511,7 @@ html.gg-lock { overflow: hidden; }
 .gw .addon-card .stats { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; font-size: 13px; color: var(--c-text-3); }
 .gw .result-count { font-size: 14px; color: var(--c-text-3); }
 .gw .result-count b { color: var(--c-blue); font-weight: 500; }
-.gw .addon-head { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 32px; align-items: start; padding: 8px 0; }
+.gw .addon-head { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: start; padding: 8px 0; }
 .gw .addon-head .cover { aspect-ratio: 1 / 1; max-width: 320px; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); border: 1px solid var(--c-line); }
 .gw .addon-head h1 { margin: 6px 0; font-family: var(--f-head); font-weight: 500; font-size: 40px; line-height: 1.1; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-text); }
 .gw .addon-head .by { color: var(--c-text-3); font-size: 14px; }
@@ -616,6 +623,8 @@ html.gg-lock { overflow: hidden; }
 	.gw .caption { font-size: 19px; }
 	.gw .features, .gw .news-grid, .gw .wiki-teaser, .gw .wiki-sections, .gw .steps, .gw .wpaths, .gw .wiki-cats, .gw .two-col,
 	.gw .cat-layout, .gw .news-feature, .gw .addon-head, .gw .dl-main, .gw .dl-band .inner { grid-template-columns: minmax(0, 1fr); } /* not 1fr: it grows to the widest content (long code, a table) and the page clips it */
+	.gw .addon-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'head' 'side' 'body'; }
+	.gw .addon-page > .addon-side { margin-top: 20px; }
 	.gw .wiki-teaser h2 { font-size: 32px; }
 	.gw .addons-grid, .gw .addons-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 	.gw .addon-card .body { padding: 10px 12px 12px; }
