@@ -9,6 +9,7 @@ import { formatDate, formatSize, href, t, tOpt, type Lang } from '../i18n';
 interface Props { lang: Lang; addon: Addon }
 const { lang, addon: a } = Astro.props;
 const v = a.versions[0];
+const games = v?.games?.trim() ?? '';
 // the addon art is its icon (as in the launcher), else the first screenshot; screenshots go to the gallery
 const cover = a.icon ?? a.screenshots[0] ?? null;
 const desc = a.description ? renderMarkdown(stripTitle(a.description), a.descriptionBase) : '';
@@ -37,10 +38,12 @@ const issues = a.source ? `${a.source}/issues` : null;
 			</div>
 			<div class="install-box chamfer">
 				{v && <div class="ver"><span class="dim">{t(lang, 'addons.version')}</span><b>{v.v}</b></div>}
+				{v && !games && <div class="game-warn"><Icon name="warn" /><div><b>{t(lang, 'addons.noGame')}</b><span>{t(lang, 'addons.noGame.hint')}</span></div></div>}
 				<div class="install-note"><Icon name="rocket" /><div><b>{t(lang, 'addons.install.title')}</b><span>{t(lang, 'addons.install.text')}</span></div></div>
 				{v?.zip && <a class="btn" href={v.zip} rel={v.parts > 1 ? 'noopener' : undefined}><Icon name="box" />{zipLabel(v)}</a>}
 				<small>{t(lang, 'addons.zip.note')} {t(lang, 'addons.noLauncher')} <a href={href(lang, 'download/')}>{t(lang, 'addons.downloadIt')}</a>.</small>
 				<dl class="facts">
+					{v && <><dt>{t(lang, 'addons.games')}</dt><dd class:list={[{ 'no-game': !games }]}>{games || t(lang, 'addons.noGame')}</dd></>}
 					{v?.api && <><dt>{t(lang, 'addons.api')}</dt><dd class="value">{t(lang, 'addons.apiFrom', { v: v.api })}</dd></>}
 					{a.license && <><dt>{t(lang, 'addons.license')}</dt><dd>{a.license}</dd></>}
 					{a.source && <><dt>{t(lang, 'addons.source')}</dt><dd><a href={a.source} rel="noopener">GitHub</a></dd></>}
@@ -58,12 +61,13 @@ const issues = a.source ? `${a.source}/issues` : null;
 					<>
 						<h2 class="h-sub">{t(lang, 'addons.versions')}</h2>
 						<table class="table">
-							<thead><tr><th>{t(lang, 'addons.col.version')}</th><th>{t(lang, 'addons.col.date')}</th><th>{t(lang, 'addons.col.api')}</th><th>{t(lang, 'addons.col.size')}</th><th></th></tr></thead>
+							<thead><tr><th>{t(lang, 'addons.col.version')}</th><th>{t(lang, 'addons.col.date')}</th><th>{t(lang, 'addons.games')}</th><th>{t(lang, 'addons.col.api')}</th><th>{t(lang, 'addons.col.size')}</th><th></th></tr></thead>
 							<tbody>
 								{a.versions.map((x) => (
 									<tr>
 										<td class="value">{x.v}{x.pre && <span class="dim"> {t(lang, 'addons.pre')}</span>}</td>
 										<td class="dim">{x.date ? formatDate(lang, x.date) : '—'}</td>
+										<td class:list={[{ 'no-game': !x.games?.trim() }]} title={x.games?.trim() ? undefined : t(lang, 'addons.noGame.hint')}>{x.games?.trim() || t(lang, 'addons.noGame')}</td>
 										<td>{x.api || '—'}</td>
 										<td class="dim">{x.size ? formatSize(lang, x.size) : '—'}</td>
 										<td style="text-align:right">{x.zip && <a class="sec-link" href={x.zip} title={zipLabel(x)}><Icon name="download" />{x.parts > 1 ? `.zip ×${x.parts}` : '.zip'}</a>}</td>

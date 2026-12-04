@@ -436,6 +436,7 @@ html.gg-lock { overflow: hidden; }
 .gw .facts dt { color: var(--c-text-3); }
 .gw .facts dd { margin: 0; text-align: right; color: var(--c-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gw .facts dd.value { color: var(--c-blue); }
+.gw .facts dd.no-game { color: var(--c-amber-hi); }
 .gw .facts a { color: var(--c-amber-hi); }
 .gw .link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .gw .link-list a { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; color: var(--c-text-2); border-bottom: 1px solid var(--c-line-soft); }
@@ -518,6 +519,15 @@ html.gg-lock { overflow: hidden; }
 .gw .install-note > svg { color: var(--c-amber-hi); margin-top: 2px; }
 .gw .install-note b { display: block; font-family: var(--f-head); font-weight: 500; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-amber-hi); }
 .gw .install-note span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--c-text-2); }
+/* no game release named: the addon is not installed from the catalog (as the launcher says) */
+.gw .game-warn { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--c-line-2); border-left: 3px solid var(--c-amber-hi); background: rgba(255, 255, 255, 0.02); }
+.gw .game-warn > svg { flex: none; color: var(--c-amber-hi); margin-top: 2px; }
+.gw .game-warn b { display: block; font-family: var(--f-head); font-weight: 500; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-amber-hi); }
+.gw .game-warn span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--c-text-2); }
+.gw .no-game { color: var(--c-amber-hi); }
+.gw .addon-card .game { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gw .addon-card .game.none { color: var(--c-amber-hi); }
+.gw .addon-card .game > svg { flex: none; }
 .gw .addon-shots { margin: 20px 0 8px; }
 .gw .h-sub { margin: 2.25rem 0 1rem; font-family: var(--f-head); font-weight: 500; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text); }
 .gw .table { width: 100%; border-collapse: collapse; font-size: 14px; }

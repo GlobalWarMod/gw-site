@@ -190,6 +190,8 @@ export async function getNews(lang: Lang): Promise<NewsItem[]> {
 interface CatalogVersion {
 	v: string; tag: string; date?: string; api?: string; size?: number; depends?: string; load_after?: string; conflicts?: string;
 	breaks_saves?: boolean; pre?: boolean; assets?: { kind: string; name: string; size?: number; sha256?: string }[];
+	/** The game releases the version is made for (`[addon] game` of its manifest); "" or absent — not named. */
+	games?: string;
 }
 interface CatalogAddon {
 	id: string; repo: string; rev: string; status?: string; type?: string; tags?: string[]; authors?: string[];

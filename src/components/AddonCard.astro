@@ -8,6 +8,7 @@ const { addon: a, lang } = Astro.props;
 // the card art is the addon icon (as in the launcher), else the first screenshot; screenshots go to the addon page
 const cover = a.icon ?? a.screenshots[0] ?? null;
 const v = a.versions[0];
+const games = v?.games?.trim() ?? '';
 const tagIcon = a.tags.includes('ui') ? 'layers' : a.tags.includes('quests') ? 'flag' : a.tags.includes('npc') ? 'users' : a.tags.includes('library') ? 'box' : 'puzzle';
 // the catalog filter searches the name, summary, id and the description text (markdown marks dropped)
 const descText = a.description.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_`>|~-]+/g, ' ').replace(/\s+/g, ' ').slice(0, 2000);
@@ -21,6 +22,9 @@ const searchText = [a.name, a.summary, a.id, descText].join(' ').toLowerCase();
 		<h3 title={a.name}>{a.name}</h3>
 		<p>{a.summary}</p>
 		<div class="tags">{a.tags.slice(0, 3).map((tag) => <span class="chip">{tOpt(lang, `tag.${tag}`, tag)}</span>)}</div>
+		{v && (games
+			? <div class="game" title={`${t(lang, 'addons.games')}: ${games}`}>{games}</div>
+			: <div class="game none" title={t(lang, 'addons.noGame.hint')}><Icon name="warn" size={12} />{t(lang, 'addons.noGame')}</div>)}
 		<div class="stats"><span>{a.authors.join(', ')}</span>{v && <span class="value">v{v.v}</span>}</div>
 	</div>
 </a>
