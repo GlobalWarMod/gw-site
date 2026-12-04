@@ -5,7 +5,9 @@ import Icon from './Icon.astro';
 
 interface Props { addon: Addon; lang: Lang }
 const { addon: a, lang } = Astro.props;
-const cover = a.screenshots[0] ?? a.icon;
+// the card art is the addon icon (as in the launcher), shown whole over its blurred copy; screenshots go to the addon page
+const cover = a.icon ?? a.screenshots[0] ?? null;
+const coverIsIcon = !!a.icon;
 const v = a.versions[0];
 const tagIcon = a.tags.includes('ui') ? 'layers' : a.tags.includes('quests') ? 'flag' : a.tags.includes('npc') ? 'users' : a.tags.includes('library') ? 'box' : 'puzzle';
 // the catalog filter searches the name, summary, id and the description text (markdown marks dropped)
@@ -14,7 +16,7 @@ const searchText = [a.name, a.summary, a.id, descText].join(' ').toLowerCase();
 ---
 <a class="addon-card chamfer" href={href(lang, `addons/${a.id}/`)} data-type={a.type} data-tags={a.tags.join(' ')} data-search={searchText}>
 	{cover
-		? <div class="ph" style={`background-image:url('${cover}')`}><span class="chip">{tOpt(lang, `type.${a.type}`, a.type)}</span></div>
+		? <div class:list={['ph', { 'is-icon': coverIsIcon }]} style={coverIsIcon ? `--img:url('${cover}')` : `background-image:url('${cover}')`}><span class="chip">{tOpt(lang, `type.${a.type}`, a.type)}</span></div>
 		: <div class="ph cover-empty"><Icon name={tagIcon} /><span class="chip">{tOpt(lang, `type.${a.type}`, a.type)}</span></div>}
 	<div class="body">
 		<h3 title={a.name}>{a.name}</h3>

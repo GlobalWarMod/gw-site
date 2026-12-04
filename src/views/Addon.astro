@@ -9,7 +9,9 @@ import { formatDate, formatSize, href, t, tOpt, type Lang } from '../i18n';
 interface Props { lang: Lang; addon: Addon }
 const { lang, addon: a } = Astro.props;
 const v = a.versions[0];
-const cover = a.screenshots[0] ?? a.icon;
+// the card art is the addon icon (as in the launcher), shown whole over its blurred copy; screenshots go to the gallery
+const cover = a.icon ?? a.screenshots[0] ?? null;
+const coverIsIcon = !!a.icon;
 const desc = a.description ? renderMarkdown(stripTitle(a.description), a.descriptionBase) : '';
 const zipLabel = (x: { parts: number }) => (x.parts > 1 ? t(lang, 'addons.zipParts', { n: x.parts }) : t(lang, 'addons.zip'));
 const deps = v ? [
@@ -22,7 +24,7 @@ const issues = a.source ? `${a.source}/issues` : null;
 		<div class="crumbs"><a href={href(lang, 'addons/')}>{t(lang, 'addons.title')}</a><Icon name="chev" size={12} /><span>{a.name}</span></div>
 		<div class="addon-head">
 			{cover
-				? <div class="cover ph" style={`background-image:url('${cover}')`}></div>
+				? <div class:list={['cover ph', { 'is-icon': coverIsIcon }]} style={coverIsIcon ? `--img:url('${cover}')` : `background-image:url('${cover}')`}></div>
 				: <div class="cover ph cover-empty"><Icon name="puzzle" /></div>}
 			<div>
 				<div class="tags">

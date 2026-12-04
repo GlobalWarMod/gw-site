@@ -1,10 +1,16 @@
 # Build the site and publish it on GitHub Pages.
-# Runs on a push to main, by hand, once a day (fresh news / addons even without a signal) and on a signal from the
-# repos the data comes from: Global-War-Releases/index (news.json, media.json, launcher builds) and
-# Global-War-Addons/index (addon catalog) send `repository_dispatch` with type `content-updated`
-# (see ci-examples/notify-site.yml). The signal carries the repo and the pushed commit: the build reads that repo at
-# this commit (raw.githubusercontent caches a branch for ~5 minutes). GW_STRICT=1: if a data source is unreachable
-# the build fails and the live site stays as it is, instead of being rebuilt from the old snapshots in the repo.
+# Runs on a push to main, by hand, on a signal from the data repos and every 10 minutes:
+#   - the data repos: Global-War-Releases/index (news.json, media.json, launcher builds) and Global-War-Addons/index
+#     (addon catalog). `revs` reads their heads with `git ls-remote` (no token, no API rate limit) and the build reads
+#     the data at exactly those commits (GW_DATA_REVS), so the ~5 minute cache of raw.githubusercontent for a branch
+#     does not delay the site;
+#   - the scheduled run builds only when the data or the site code changed since the last deploy (a cache entry
+#     `site-data-<code>-<releases>-<addons>` is saved after each deploy): a new addon, icon or news item is on the
+#     site within ~10-15 minutes without any setup in the data repos;
+#   - optionally the data repos send `repository_dispatch` with type `content-updated` right after a push
+#     (ci-examples/notify-site.yml): the site is then rebuilt at once, at the pushed commit.
+# GW_STRICT=1: if a data source is unreachable the build fails and the live site stays as it is, instead of being
+# rebuilt from the old snapshots in the repo.
 name: Deploy
 
 on:
@@ -14,7 +20,7 @@ on:
   repository_dispatch:
     types: [content-updated]
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '*/10 * * * *'
 
 permissions:
   contents: read
@@ -23,11 +29,54 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+env:
+  RELEASES_REPO: Global-War-Releases/index
+  ADDONS_REPO: Global-War-Addons/index
+
 jobs:
+  revs:
+    runs-on: ubuntu-latest
+    outputs:
+      revs: ${{ steps.revs.outputs.revs }}
+      key: ${{ steps.revs.outputs.key }}
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - id: revs
+        run: |
+          head() { git ls-remote "https://github.com/$1.git" refs/heads/master | cut -f1; }
+          releases=$(head "$RELEASES_REPO")
+          addons=$(head "$ADDONS_REPO")
+          if [ -z "$releases" ] || [ -z "$addons" ]; then
+            echo "::error::cannot read the heads of the data repos (releases='$releases', addons='$addons')"
+            exit 1
+          fi
+          echo "revs=$RELEASES_REPO=$releases $ADDONS_REPO=$addons" >> "$GITHUB_OUTPUT"
+          echo "key=site-data-${GITHUB_SHA}-${releases}-${addons}" >> "$GITHUB_OUTPUT"
+      # only the scheduled run may skip: a push, a signal or a run by hand always builds
+      - name: Deployed already?
+        id: seen
+        if: ${{ github.event_name == 'schedule' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: .site-data-stamp
+          key: ${{ steps.revs.outputs.key }}
+          lookup-only: true
+      - id: decide
+        run: |
+          if [ "${{ steps.seen.outputs.cache-hit }}" = "true" ]; then
+            echo "nothing changed since the last deploy: ${{ steps.revs.outputs.key }}"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: revs
+    if: ${{ needs.revs.outputs.build == 'true' }}
     runs-on: ubuntu-latest
     env:
       GW_STRICT: '1'
+      GW_DATA_REVS: ${{ needs.revs.outputs.revs }}
       GW_DATA_REPO: ${{ github.event.client_payload.repo }}
       GW_DATA_SHA: ${{ github.event.client_payload.sha }}
     steps:
@@ -48,7 +97,7 @@ jobs:
           path: dist
 
   deploy:
-    needs: build
+    needs: [revs, build]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -59,3 +108,11 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # remember what is live: the next scheduled run with the same code and data skips the build
+      # (a run by hand with the same key finds the entry already saved: not an error)
+      - run: echo "${{ needs.revs.outputs.key }}" > .site-data-stamp
+      - uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .site-data-stamp
+          key: ${{ needs.revs.outputs.key }}

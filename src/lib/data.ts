@@ -1,8 +1,9 @@
 // Data of the site, read at build time from the repos the launcher and the addon catalog publish to.
 // On a network error a snapshot in src/data/fallback is used, so a local build works offline;
 // GW_OFFLINE=1 uses the snapshots only; GW_STRICT=1 (CI) fails the build instead, so a deploy never replaces
-// the live site with old snapshots. GW_DATA_REPO + GW_DATA_SHA (from the `content-updated` signal) read that
-// repo at the pushed commit instead of the branch: raw.githubusercontent caches a branch for ~5 minutes.
+// the live site with old snapshots. GW_DATA_REVS (`owner/repo=<sha>` separated by spaces or commas; CI pins the
+// heads of the data repos there) and GW_DATA_REPO + GW_DATA_SHA (the `content-updated` signal) read those repos at
+// the given commits instead of the branch: raw.githubusercontent caches a branch for ~5 minutes.
 import fs from 'node:fs';
 import path from 'node:path';
 import { RELEASES_RAW, ADDONS_INDEX, LAUNCHER_RELEASES } from '../../site.config.mjs';
@@ -14,14 +15,25 @@ const FALLBACK_DIR = path.resolve('src/data/fallback');
 const STRICT = process.env.GW_STRICT === '1';
 const cache = new Map<string, Promise<unknown>>();
 
-/** `url` of the repo the signal came from, at the pushed commit; other urls unchanged. */
+/** The pinned commits of the data repos: GW_DATA_REVS plus the repo of the signal (lower-cased repo -> sha). */
+function dataRevs(): Map<string, string> {
+	const revs = new Map<string, string>();
+	const add = (repo: string, sha: string) => {
+		if (/^[\w.-]+\/[\w.-]+$/.test(repo) && /^[0-9a-f]{40}$/.test(sha)) revs.set(repo.toLowerCase(), sha);
+	};
+	for (const pair of (process.env.GW_DATA_REVS ?? '').split(/[\s,]+/).filter(Boolean)) {
+		const [repo, sha] = pair.split('=');
+		add(repo ?? '', sha ?? '');
+	}
+	add(process.env.GW_DATA_REPO ?? '', process.env.GW_DATA_SHA ?? ''); // the signal wins: it names the pushed commit
+	return revs;
+}
+
+/** `url` of a pinned data repo at its commit instead of the branch; other urls unchanged. */
 function atSignalCommit(url: string): string {
-	const repo = process.env.GW_DATA_REPO ?? '', sha = process.env.GW_DATA_SHA ?? '';
-	if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[0-9a-f]{40}$/.test(sha)) return url;
-	const prefix = `https://raw.githubusercontent.com/${repo}/`;
-	if (!url.toLowerCase().startsWith(prefix.toLowerCase())) return url;
-	const rest = url.slice(prefix.length);
-	return prefix + sha + rest.slice(rest.indexOf('/'));
+	const m = /^https:\/\/raw\.githubusercontent\.com\/([\w.-]+\/[\w.-]+)\/[^/]+(\/.*)$/.exec(url);
+	const sha = m && dataRevs().get(m[1].toLowerCase());
+	return m && sha ? `https://raw.githubusercontent.com/${m[1]}/${sha}${m[2]}` : url;
 }
 
 async function loadJson<T>(url: string, fallbackName: string): Promise<T> {
