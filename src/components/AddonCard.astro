@@ -20,7 +20,6 @@ const searchText = [a.name, a.summary, a.id, descText].join(' ').toLowerCase();
 		: <div class="ph cover-empty"><Icon name={tagIcon} /><span class="chip">{tOpt(lang, `type.${a.type}`, a.type)}</span></div>}
 	<div class="body">
 		<h3 title={a.name}>{a.name}</h3>
-		<p>{a.summary}</p>
 		<div class="tags">{a.tags.slice(0, 3).map((tag) => <span class="chip">{tOpt(lang, `tag.${tag}`, tag)}</span>)}</div>
 		{v && (games
 			? <div class="game" title={`${t(lang, 'addons.games')}: ${games}`}>{games}</div>
