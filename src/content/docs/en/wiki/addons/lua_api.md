@@ -5637,9 +5637,9 @@ A large amount is spawned through a queue: more than `instant_count` (20) object
 | `ctx.level_present` | whether a level is loaded |
 | `ctx.data` | the tab table for its state |
 | `ctx.id`, `ctx.owner` | the tab id and the owner |
-| `ctx:panel(x, y, w, h)` | a dark panel with a bronze frame, as in the achievements window |
-| `ctx:label(text, x, y, w, h, style)` | text; `style` is `"label"`, `"caption"`, `"hint"`, `"title"` |
-| `ctx:button(text, x, y, w, h, fn(ctx))` | a menu-style button: a centered label, a glow on hover. Methods: `Enable(on)`, `Show(on)`, `TextControl()` (the label), `SetSelected(on)` (a permanent glow), `GetWndPos()`, `GetWidth()`, `GetHeight()` |
+| `ctx:panel(x, y, w, h)` | a dark translucent panel with a thin light line (the style of the Anomaly debug menu). In the game the window has no background of its own: the panels lie over the HUD and what is behind them stays visible (the main menu background is drawn only over the main menu without a level) |
+| `ctx:label(text, x, y, w, h, style)` | text; `style` is `"label"`, `"caption"`, `"hint"`, `"status"`, `"title"`, `"panel_title"` (the title of a row over its panel, centered) |
+| `ctx:button(text, x, y, w, h, fn(ctx))` | a menu-style button: a centered label, a highlight on hover — a veil and a light bar at the bottom edge (kept on the selected tab). Methods: `Enable(on)`, `Show(on)`, `TextControl()` (the label), `SetSelected(on)` (a permanent highlight), `GetWndPos()`, `GetWidth()`, `GetHeight()` |
 | `ctx:edit(x, y, w, h, text, on_commit(ctx, text))` | an input field (Enter — `on_commit`) |
 | `ctx:check(text, x, y, w, h, checked, fn(ctx, on))` | a checkbox with a label |
 | `ctx:combo(x, y, w, h, items, index)` | a drop-down list (`items` are string ids); `:index()`, `:set_index(i)` |

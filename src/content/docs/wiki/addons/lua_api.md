@@ -5646,9 +5646,9 @@ end
 | `ctx.level_present` | загружен ли уровень |
 | `ctx.data` | таблица вкладки для её состояния |
 | `ctx.id`, `ctx.owner` | id вкладки и владелец |
-| `ctx:panel(x, y, w, h)` | тёмная панель с бронзовой рамкой, как в окне достижений |
-| `ctx:label(text, x, y, w, h, style)` | текст; `style` — `"label"`, `"caption"`, `"hint"`, `"title"` |
-| `ctx:button(text, x, y, w, h, fn(ctx))` | кнопка в стиле меню: подпись по центру, свечение при наведении. Методы: `Enable(on)`, `Show(on)`, `TextControl()` (подпись), `SetSelected(on)` (постоянное свечение), `GetWndPos()`, `GetWidth()`, `GetHeight()` |
+| `ctx:panel(x, y, w, h)` | тёмная полупрозрачная панель с тонкой светлой рамкой (стиль отладочного меню Anomaly). В игре у окна нет своего фона: панели лежат поверх HUD, и то, что за ними, видно (фон главного меню рисуется только над главным меню без уровня) |
+| `ctx:label(text, x, y, w, h, style)` | текст; `style` — `"label"`, `"caption"`, `"hint"`, `"status"`, `"title"`, `"panel_title"` (заголовок ряда над панелью, по центру) |
+| `ctx:button(text, x, y, w, h, fn(ctx))` | кнопка в стиле меню: подпись по центру, при наведении подсветка — вуаль и светлая полоса по нижнему краю (у выбранной вкладки горит постоянно). Методы: `Enable(on)`, `Show(on)`, `TextControl()` (подпись), `SetSelected(on)` (постоянная подсветка), `GetWndPos()`, `GetWidth()`, `GetHeight()` |
 | `ctx:edit(x, y, w, h, text, on_commit(ctx, text))` | поле ввода (Enter — `on_commit`) |
 | `ctx:check(text, x, y, w, h, checked, fn(ctx, on))` | флажок с подписью |
 | `ctx:combo(x, y, w, h, items, index)` | выпадающий список (`items` — id строк); `:index()`, `:set_index(i)` |

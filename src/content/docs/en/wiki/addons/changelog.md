@@ -54,6 +54,33 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 
 Only what an addon author sees.
 
+### 2026-12-11 — spawner: panels over the HUD
+
+The look of the debug spawner window. What matters to an addon author: `ctx:panel` and the `ctx:button` highlight look different, and there is a new text style, `panel_title`.
+
+**Added**
+
+- `ctx:label(..., "panel_title")` — the title of a row over the panel of a tab, centered.
+
+**Changed**
+
+- The panels of a tab (`ctx:panel`) are dark and translucent with a thin light line, as in the debug menu of Anomaly. The window has no common backdrop in the game any more: the panels lie over the HUD (the main menu background is drawn only over the main menu without a level).
+- The highlight of `ctx:button` on hover is a veil and a light bar at the bottom edge; on the selected tab it stays lit.
+
+### 2026-12-04 — the `[addon] game` field: the game releases an addon is made for
+
+The catalog and the launcher. The engine, the Plugin API and saves are not affected: the engine does not read the field.
+
+**Added**
+
+- The manifest field `[addon] game` — tags of the game releases the addon works on: `*` masks, a lower patch bound (`>= patch_tag`), a comma-separated list (`game = 0.5*-Beta, Global-War-Dev`, `game = Global-War-Dev >= 0.5.5-patch3`). It is now a working field, not a reserved one. See "[Game releases: game](../../plugins/manifest/#game-releases-game)".
+- The catalog validator: the format error `manifest_bad_game`, the warnings `manifest_no_game` (no field) and `manifest_empty_game` (an empty value). A version in `index.json` now has the `games` field.
+- The launcher compares `game` with the release of the installed game and shows labels: "for another game release" (not installed into this installation), "the game release is not specified" (the version has no `game`: visible with a warning, install and update disabled), a gray "the game release of the installation is unknown" (installable). The launcher does not switch off an already installed addon, it only marks it.
+
+**What authors should do**
+
+- Addons already published without the field need a new version with `game`: the new launcher does not install them while the field is missing. See "[Game releases: game](../publishing/#game-releases-game)".
+
 ### 2026-11-30 — owner of layouts, routes, and panels; addon mode rules; mode saves
 
 Base game Lua only, except for the war policy, which needs a rebuild of the `gw_eoc` plugin. The Plugin API did not change, and saves from earlier games are not affected.
