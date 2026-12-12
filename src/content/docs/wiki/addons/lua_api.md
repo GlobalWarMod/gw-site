@@ -5653,6 +5653,7 @@ end
 | `ctx:check(text, x, y, w, h, checked, fn(ctx, on))` | флажок с подписью |
 | `ctx:combo(x, y, w, h, items, index)` | выпадающий список (`items` — id строк); `:index()`, `:set_index(i)` |
 | `ctx:list(x, y, w, h, on_select(ctx, data), on_double(ctx, data))` | список с прокруткой: `:set(items, fmt)`, где `fmt(item)` возвращает `text, color, icon`; `:add(text, data, color, icon)`, `:clear()`, `:selected()`. `icon` (необязательный) — иконка перед текстом: путь к квадратной текстуре 512×512 или `{текстура, w, h}` для другого размера |
+| `ctx:grid(x, y, w, h, on_select(ctx, section), on_double(ctx, section))` | сетка иконок (`CUIItemIconGridWnd`): `:set(sections)` заполняет по секциям, размер ячейки — в шаблоне `item_grid`, а объект занимает столько ячеек, сколько его картинка в инвентаре (`inv_grid_width` / `inv_grid_height`), иконки идут в порядке списка. Иконку берут из `inv_icon` секции при первом показе, живых текстур — сотни, поэтому длина списка на цену не влияет (9 000 объектов — как 90); текстуры, которые движок читает в фоне (медленный диск), сетка докачивает сама по несколько за кадр. Объект без иконки — ячейка-заглушка. Клик — `on_select`, двойной клик — `on_double` |
 | `ctx:icon(x, y, w, h)` | статик под иконку (`utils.set_section_icon`) |
 | `ctx:status(text_or_id, ...)` | строка статуса окна |
 | `ctx:command(name, args)` | команда отладки из `debug_cmd_list`; ответ — во вкладку «Консоль» и строку статуса |

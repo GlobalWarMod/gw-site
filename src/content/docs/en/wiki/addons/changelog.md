@@ -54,6 +54,18 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 
 Only what an addon author sees.
 
+### 2026-12-11 — spawner: a grid of icons instead of the list
+
+The tab "Spawn" shows the objects as a grid of icons on a new engine component, `CUIItemIconGridWnd` (the way of the faction visual grid): no window per cell, the length of the list costs nothing.
+
+**Added**
+
+- `ctx:grid(x, y, on_select, on_double)` in the kit of a tab: a grid of cells by sections (`:set(sections)`), a click — `on_select(ctx, section)`, a double click — `on_double(ctx, section)`. The icon of a cell is `inv_icon` of the section; an object without one (creatures, squads, anomalies) is a placeholder cell.
+
+**Changed**
+
+- The list of objects of the tab "Spawn" is a grid of icons of any length: 9 000 objects cost what 90 do. An object takes as many cells as its inventory picture (`inv_grid_width` / `inv_grid_height`: a pistol 1×1, a rifle 6×2) and the icons keep the order of the list — left to right and top down, with no overlaps; the cell size (36×40) is the `item_grid` template attributes. The icon textures are read in from the disk by themselves (a few a frame), no clicking is needed. The text list stays where no object has an icon at all — the categories of creatures, squads and anomalies (there one looks for names).
+
 ### 2026-12-11 — spawner: panels over the HUD
 
 The look of the debug spawner window. What matters to an addon author: `ctx:panel` and the `ctx:button` highlight look different, and there is a new text style, `panel_title`.
