@@ -36,6 +36,8 @@ type     = library
 ; requires Addons API 0.1.0 or newer within 0.1.x (optional;
 ; needed by addons with code: Lua or a plugin)
 api_min  = 0.1.0
+; the game releases the addon is made for: without this line the launcher does not install it
+game     = Global-War-Dev
 ; this addon will not start without the gw_npc addon (optional)
 depends  = gw_npc
 
@@ -62,6 +64,7 @@ Describes the addon itself. Required.
 | `load_after` | no | — | A soft order: go after the listed addons, if they are installed. See "[Order: load_after](#order-load_after)". |
 | `patches` | no | — | The addon is a compatibility patch for these addons (ids separated by commas): it works only while all of them are active, and loads after them. See "[Compatibility patch: patches](#compatibility-patch-patches)". |
 | `game_version` | no | — | The release tag of the game on which whole-file replacements of base files were made (`v1.3.0`). The merge needs it so as not to roll back base changes that came later. See "[Game version: game_version](#game-version-game_version)". |
+| `game` | no, but without it the launcher does not install the addon | — | The game releases the addon is made for: release tags with `*` masks and a lower patch bound, separated by commas (`Global-War-Dev`, `0.5*-Beta, Global-War-Dev`, `Global-War-Dev >= 0.5.5-patch3`). The catalog and the launcher check it; the engine does not read the field. No field — the addon is visible in the catalog but is not installed, and the validator warns `manifest_no_game`. See "[Game releases: game](#game-releases-game)". |
 | `api_min` | no | `0.0.0` | The minimum Addons API version needed by the whole addon (the manifest, the `addons.*` Lua functions), `MAJOR.MINOR.PATCH`. There is one version for Lua and plugins, currently `0.1.0`; in the log and `addon_list` it is called `Plugin API` (`* [addons] Plugin API 0.1.0, platform ...`) — it is the same number. An addon is compatible if its `api_min` has the same "major" as the engine and is not newer than the engine. "Major" is per semver: for `1.x.y` and above it is the first number, for `0.x.y` it is the pair `0.x` (before 1.0, an increase of the second number counts as breaking). An incompatible addon is `failed` (the reasons — "[Manifest errors](../troubleshooting/#manifest-errors)"). No field, an empty value (`api_min =`) or `0.0.0` means no requirement. The grammar, the limits and the warning about the short form (`1`, `1.2`) are the same as for `[plugin] api_min` (see "[The plugin section](#the-plugin-section)"); write three numbers: the catalog accepts only that form. It is checked before dependencies and only for found addons (not for switched-off and skipped ones). For an addon with a plugin without its own `[plugin] api_min`, this value also acts as the plugin version: one line in `[addon]` is enough. The catalog warns (`manifest_no_api_min`) if the addon has code (`[lua]`, `.script` / `.lua` scripts, `[plugin]`) but no `api_min`. |
 | `conflicts` | no | — | Addons with which this addon is incompatible; the syntax is the same as for `depends`. It is enforced by the **launcher**: it rejects the installation (from the catalog or from a folder) with `ADDONS_ERR_CONFLICT` if an addon from the new addon's `conflicts` is already installed or if the new addon is listed in the `conflicts` of an installed one; the catalog validator checks the syntax. The engine loads both addons of the pair and switches nobody off: it shows the pair in `addon_list`, in `addons_report.json` and with a log warning. See "[Incompatible addons: conflicts](#incompatible-addons-conflicts)". |
 
@@ -236,8 +239,41 @@ game_version = v1.3.0
 - An empty value or no field means not set. An empty value gives the warning `~ [addon:<id>] [addon] game_version is empty, ignored (set the release tag of the game, v1.4.0, or remove the line)`.
 - By this tag the catalog chooses the base from which it computes the addon delta. Without the field the CI guesses the version (the last release on the publication date, `"guessed": true` in the delta).
 - The engine: if the addon has no file delta and `game_version` is older than the game version, it warns that the merge may roll back base changes (`ancestors: "current_base_guessed"` in the report). Details — "[An addon on a past game version: delta](../../addons/files/#an-addon-on-a-previous-game-version-delta)".
-- This is not the reserved `game` field (a range of supported game versions, see "[Reserved fields](#reserved-fields)"): `game_version` is one exact version on which the files were made.
+- Do not confuse it with the `game` field (the game releases the addon works on, see "[Game releases: game](#game-releases-game)"): `game_version` is one exact version on which the files were made.
 - Each addon in `addons_report.json` has the `game_version` field.
+
+## Game releases: game
+
+`game` says which game releases the addon is made for. **The catalog and the launcher** read the field: an addon is installed only into installations of suitable releases. The engine does not read the field (it silently skips unknown `[addon]` keys), so an already installed addon loads as usual.
+
+```ini
+[addon]
+id      = my_squads
+version = 1.0.0
+type    = content
+; The addon is made for the 0.4-Alpha release (one whole tag):
+game    = 0.4-Alpha
+
+; All 0.5 beta releases and Global-War-Dev (a mask and a comma-separated list):
+; game  = 0.5*-Beta, Global-War-Dev
+
+; Only Global-War-Dev with the 0.5.5-patch3 patch or newer:
+; game  = Global-War-Dev >= 0.5.5-patch3
+```
+
+- Format: `game = item, item, ...`, where an item is `mask` or `mask >= patch_tag`. The addon fits if **at least one** item fits.
+- A **mask** is compared with the release tag of the installation as a whole. `*` is any number of any characters; there are no other special characters. Case does not matter. Allowed characters: Latin letters, digits, `.`, `-`, `_`, `(`, `)`, `+` and `*`. Spaces at the edges of an item and around `>=` do not matter.
+- **`>= patch_tag`** — the installation has this patch or a later patch of the same release. If the release has no such patch, the condition is not met.
+- Limits: no more than 32 items, an item is no longer than 100 characters. An invalid character, an empty item, `>=` without a patch tag, or exceeding the limits is the validator error `manifest_bad_game`, and the version is not published.
+- An empty value (`game =`) is the same as no field.
+
+**Where to get the tags.** These are the game release tags: you can see them in the launcher (the game release selection) and in the game release index. Current ones: `0.3-Alpha`, `0.4-Alpha`, `0.5-Beta` (this is 0.5.1 Beta), `0.5.2-Beta`, `Global-War-Dev`. Patches of `Global-War-Dev`: `0.5.5-patch1` … `0.5.5-patch5`.
+
+**If there is no field.** The addon is visible in the launcher's catalog but is not installed: the install and update buttons are disabled, and the warning "the game release is not specified" is shown. An already installed addon without `game` is not switched off and works; the launcher only marks it with a warning. The catalog validator warns: `manifest_no_game` (no field) and `manifest_empty_game` (`game =` without a value). Addons already published without the field need a new version with `game`.
+
+- In the catalog index the condition is stored in the `games` field of the version (a string, items separated by `, `). The launcher labels and what an author should do — "[Game releases: game](../../addons/publishing/#game-releases-game)".
+- `game` does not replace `api_min`: that is a separate technical check of the Addons API version.
+- `game` is not `game_version`: `game_version` is one exact version on which the whole-file replacements of base files were made (for the merge), while `game` is the set of releases where the addon works. Both fields can be set together.
 
 ## The plugin section
 
@@ -411,7 +447,6 @@ The following fields are described in the project, but the engine does not act o
 
 | Section | Field | Purpose | What the engine does now | Launcher and catalog |
 |---|---|---|---|---|
-| `[addon]` | `game` | a range of supported game versions | does not read | — |
 | `[capabilities]` | `fs_write`, `ffi`, `os_exec` | a declaration of dangerous capabilities of Lua code, for a check on publication | does not read | **required for the catalog** if the addon scripts use such a capability: without a declaration, the publication error `caps_undeclared` |
 
 The `trust` level is not written in the manifest: it is assigned by the launcher in `appdata/addons.ltx`, and an addon cannot raise its own trust. The `gw_` prefix in `id` gives nothing either: the launcher considers an addon official (`first_party`) only if it is installed with the game release (a `.gw_addon.json` marker with `source = "game"` in the folder) and named in `first_party_addons` of the release manifest. See "[The addon list from the launcher](../loading/#the-addon-list-from-the-launcher)".

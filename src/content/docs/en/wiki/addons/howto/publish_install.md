@@ -137,9 +137,10 @@ More: "[Other limitations](../../troubleshooting/#other-limitations)".
 
 ## What does the player see in the catalog?
 
-The card from `catalog/` and the version data: a compatibility mark with their game (by `api_min`), dependencies and `conflicts`, the version list (beta, "yanked", "breaks saves"), "What's new" (release notes), how many game files the version replaces and how many of them are merged with the game, and the "Report a problem" button (the addon repository's Issues). The launcher installs catalog dependencies itself.
+The card from `catalog/` and the version data: a compatibility mark with their game (by `api_min` and `game`), dependencies and `conflicts`, the version list (beta, "yanked", "breaks saves"), "What's new" (release notes), how many game files the version replaces and how many of them are merged with the game, and the "Report a problem" button (the addon repository's Issues). The launcher installs catalog dependencies itself.
 
 - By default the catalog shows only versions for the game's Addons API major: after a breaking API update, publish a version with a new `api_min`.
+- The author sets the game releases the addon is made for with the `[addon] game` field (`game = Global-War-Dev`). Launcher labels: "for another game release" (not installed into this installation), "the game release is not specified" (the version has no `game`: visible with a warning, installation disabled), "the game release of the installation is unknown" (a gray label, installable). A published addon without the field needs a new version with `game`.
 
 More: "[How a version gets into the catalog](../../publishing/#how-a-version-gets-into-the-catalog)".
 

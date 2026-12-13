@@ -140,6 +140,16 @@ The other commands are `validate`, `validate-repo`, `pack <folder> --out <folder
 
 `[addon] api_min` is the Addons API version that the addon's **code** was written for. Set it only if there is code: a `[lua]` section, `.script` / `.lua` scripts in the package, or `[plugin]`. A content-only addon (textures, models, sounds, DLTX, XML) does not need the field: without it the addon loads on any API version, and with it, it becomes "incompatible" after every breaking API update, although nothing in it broke. The `addon.ltx` template does not fill the field (there is a commented line with an explanation), and the CI warns with `manifest_no_api_min` only an addon with code. The compatibility rule — "[Addon manifest](../../plugins/manifest/)" and the template README, the section "Compatibility: `api_min`".
 
+### Game releases: game
+
+`[addon] game` holds the tags of the game releases the addon is made for: `game = Global-War-Dev`, `game = 0.5*-Beta, Global-War-Dev`, `game = Global-War-Dev >= 0.5.5-patch3`. The format, masks, limits and the list of current tags — "[Game releases: game](../../plugins/manifest/#game-releases-game)".
+
+- Set the field in every version. The CI warns `manifest_no_game` (no field) and `manifest_empty_game` (`game =` without a value); a format error `manifest_bad_game` means the version is not published. The condition goes into the catalog index as the `games` field of the version.
+- The launcher compares `game` with the release of the installed game and shows labels: **"for another game release"** — the addon is not installed into this installation (in the catalog it is hidden by the "compatible" filter and visible with "Show incompatible"); **"the game release is not specified"** — the version has no `game`: the addon is visible with a warning, and the install and update buttons are disabled; a gray label **"the game release of the installation is unknown"** — the installation has no record in the release index (for example, a developer's local engine): the condition cannot be checked, and the addon is installed.
+- For an already installed addon the label is only a warning: the launcher does not switch it off, and the engine does not read the field. A local install from a zip shows the warning but does not forbid installing.
+- Addons already published without the field need a new version with `game`: the new launcher does not install such addons.
+- `game` does not replace `api_min`: that is a separate check of the Addons API version.
+
 ## Packing: parts and compression
 
 - **Names:** `<id>-<version>.zip`; a package larger than 2 GiB — parts `<id>-<version>.part1.zip`, `part2.zip`, …, each no more than 2 GiB − 1 byte (the GitHub asset limit) and a whole zip on its own. `addon.ltx` is the first file in `part1`. A single file larger than a part does not fit — `AUTHOR_ERR_PART_TOO_LARGE`.
