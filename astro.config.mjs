@@ -26,7 +26,7 @@ export default defineConfig({
 				{ icon: 'telegram', label: 'Telegram', href: COMMUNITY.telegram },
 				{ icon: 'github', label: 'GitHub', href: COMMUNITY.github },
 			],
-			editLink: { baseUrl: `https://github.com/${SITE_REPO}/edit/main/` },
+			editLink: { baseUrl: `https://github.com/${SITE_REPO}/edit/master/` },
 			lastUpdated: true,
 			// wiki articles: the date of the last edit, old GitLab history included (src/lib/wikiDates.ts)
 			routeMiddleware: './src/routeData.ts',

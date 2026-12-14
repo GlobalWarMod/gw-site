@@ -1,5 +1,5 @@
 # Build the site and publish it on GitHub Pages.
-# Runs on a push to main, by hand, on a signal from the data repos and every 10 minutes:
+# Runs on a push to master, by hand, on a signal from the data repos and every 10 minutes:
 #   - the data repos: Global-War-Releases/index (news.json, media.json, launcher builds) and Global-War-Addons/index
 #     (addon catalog). `revs` reads their heads with `git ls-remote` (no token, no API rate limit) and the build reads
 #     the data at exactly those commits (GW_DATA_REVS), so the ~5 minute cache of raw.githubusercontent for a branch
@@ -15,7 +15,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
   repository_dispatch:
     types: [content-updated]
