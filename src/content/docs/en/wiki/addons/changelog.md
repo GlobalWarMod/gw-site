@@ -54,6 +54,53 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 
 Only what an addon author sees.
 
+
+### 2026-12-15 — the mod's UI kit for addons: `addons.ui`
+
+The kit that draws the mode screens and the settings window is now open to addons: the field `addons.ui` gives it whole
+— the palette, the drawer, the scale, the controls (a check box, a slider with marks, a switch, a combo, a list, a
+text field, a button in the art styles of the mode screens), the animation and the texture cache. It is an addition to
+the engine UI, not a replacement: your own windows, `addons.hud_window`, `addons.mode_panel`, the old controls and XML
+layouts work as before.
+
+New: `addons.ui.screen(owner, opts)` — the kit screen for your own window (the owner is filled in and the screen is
+remembered for the window), `addons.ui.screens(owner)` and `addons.ui.release(owner)` — to release the controls of the
+window when it closes and in `on_unload` of the addon. Details: "[The mod's UI kit for addons](../lua_api/#the-mods-ui-kit-for-addons-addonsui)".
+
+### 2026-12-15 — the settings window on its own controls, a faster faction scroll
+
+The settings window is drawn with the game's own controls in the style of the mode screens: check rows, sliders, lists,
+text fields and buttons now look like the screens of Last Stand and Quick Game, and the game draws the captions and
+the values of the rows too. The values live in a table of the window: "Apply" writes them into the game, "Cancel"
+rolls back to the state at opening, "Reset" restores the defaults of the tab, and the status line at the bottom says
+when a part of the settings needs a restart. The rows an addon adds (`gw_options.register` / `patch`) work as before:
+their storage, callbacks and the `axr_options.ltx` format are unchanged.
+
+In Last Stand (the faction picker of the mode window) the mouse wheel scrolls the list four times faster, as in Quick
+Game.
+
+### 2026-12-14 — settings window: categories, two panels and the place of addons
+
+The settings window is made in the style of the save window: two panels on the left (categories and their tabs, both full height, scrolling) and the screen of the chosen tab on the right. The settings of addons live only in the "Addons" category.
+
+**Added**
+
+- `addons.options.register_tab{ category = "..." }` — the category of the first panel: `video`, `sound`, `game`, `controls`, `interface`, `alife`, `optimizations`, `addons`. The label of a row of the second panel is the `sub_caption` field (the `caption` by default).
+- `addons.options.get_categories()` (and `gw_options.get_categories()`), `gw_options.get_category(id)`: the categories of the window and their captions. Eight categories in the first panel; the second one holds the tabs of the chosen category by `order`. "Game" holds "General", "Mutants", "Capturing"; "Addons" holds "Weather", "Events", "Night" and the tabs of addons.
+- `split = { {id, from = "<id of the anchor row>", caption} }` of `register_tab`: the tab is cut into subsections of the second panel by its heading rows (that is how "Interface" became five subsections: PDA, Inventory, HUD, Fonts, Hitmarkers). The base tab itself is not shown, its rows live in the parts.
+- The rows of the choice of a slot provider (the appearance) are subsections of their own, "Appearance": `appearance` (the "Interface" category), `appearance_sound` ("Sound"), `appearance_weather` ("Addons"), not a block inside other tabs.
+
+**Changed**
+
+- The window makes the rows of the panels from the registry itself, so `register_tab` no longer needs the `button` field: a tab goes into the second panel by `order`, an addon needs no buttons of its own. The number of tabs in a category is not limited - the panel scrolls (no slots, no pager).
+- A tab of an addon (owner is not `core`) always lands in "Addons", whatever `category` says; the window warns about it in the log.
+- The coordinates of the rows (`geometry.x`, `geometry.width`) and the widths of the templates are scaled to the width of the tab area (`ROW_SCALE`), so the old numbers stay valid.
+- The controls of the window follow the style of the game-mode windows: the checkboxes of every tab use the new texture (22×22), the sliders got a new track and a bronze knob (the slider ids of `CUITrackBar` moved into the atlas of the options window).
+- The mouse wheel of the "Quick game" window (the grid of the factions) scrolls three times further per notch.
+
+**Removed**
+
+- `gw_options.SLOT_BUTTONS`, `gw_options.SLOT_TABS_MAX`, `gw_options.SLOT_BUTTON_PREFIX`, the `main_dialog:tab` and `gw_tab_pager_*` nodes of the layout, the `ui_mm_gw_tabs_page` string.
 ### 2026-12-11 — spawner: a grid of icons instead of the list
 
 The tab "Spawn" shows the objects as a grid of icons on a new engine component, `CUIItemIconGridWnd` (the way of the faction visual grid): no window per cell, the length of the list costs nothing.

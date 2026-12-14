@@ -172,6 +172,7 @@ importedUpdated: 2026-11-27
 | `addons.imgui_editor_state([state])` | `"hidden"` / `"full"` / `"light"` | там же |
 | `addons.imgui_available()` | `bool` | там же |
 | `addons.mode_panel()` | модуль `gw_mode_panel` | [Панель режима](#панель-режима-addonsmode_panel) |
+| `addons.ui.<поле>` | кит: `screen / screens / release`, конструкторы и таблицы | [UI-кит мода для аддонов](#ui-кит-мода-для-аддонов-addonsui) |
 | `ui.<Имя>(...)` — только внутри `draw(ui, tool)` | значение, `changed` / `bool` | [Функции ui](#функции-ui) |
 
 ### Таблицы движка для Lua
@@ -367,9 +368,10 @@ end)
 ```lua
 function on_load(ctx)
   -- Своя вкладка. caption - id строки (по умолчанию "ui_mm_<id>").
-  -- Значения вкладки аддона лежат в axr_options.ltx, секция [<владелец>] (здесь [my_addon])
+  -- Значения вкладки аддона лежат в axr_options.ltx, секция [<владелец>] (здесь [my_addon]).
+  -- Вкладка аддона всегда попадает в раздел «Аддоны» второй панели окна
   addons.options.register_tab{
-    id = "my_addon", caption = "st_my_addon_opt_tab", order = 900
+    id = "my_addon", caption = "st_my_addon_opt_tab", order = 900, category = "addons"
   }
 
   -- Строки вкладки. Подпись - строка "ui_mm_<id>", подсказка - "ui_mm_<id>_hint";
@@ -413,15 +415,23 @@ end
 | `config` | `axr_options.ltx`, секция `[<владелец>]` (владелец `unknown` — `[<id вкладки>]`) | `{ file = <имя ltx \| ini_file_ex \| функция>, section = <секция> }` |
 | `create` | — | функция, возвращающая окно вкладки (без неё — общая вкладка из строк реестра). Окно должно иметь `InitControls(x, y, xml, handler, def)` и выставить `handler["<id>_scroll_v"]` |
 | `xml_section` | `tab_generic` | секция `ui_mm_opt.xml` с шаблонами строк вкладки; у вкладки аддона — `tab_generic` и с `create` (`tab_<id>` — только у вкладок базы). Свою секцию аддон добавляет XMLOverride-патчем `ui_mm_opt.xml` и `ui_mm_opt_16.xml` и называет её здесь |
-| `button` | кнопка-слот (при нехватке — страницы, см. ниже) | id существующей кнопки окна; кнопку-слот `gw_tab_slot_*` указать нельзя — отказ |
+| `category` | у вкладки аддона всегда `addons` | раздел окна: `video`, `sound`, `game`, `controls`, `interface`, `alife`, `optimizations`, `addons`. Вкладка аддона (владелец не `core`) попадает в «Аддоны», что бы ни было указано, — там только и живут настройки аддонов |
+| `button` | не используется | оставлено для совместимости: кнопки панелей окно делает само по `caption`, указанная кнопка игнорируется |
+| `split` | — | режет вкладку на подразделы второй панели: массив `{id, from = <id строки-заголовка>, caption}`. Строки вкладки строятся как обычно, затем делятся по якорям `from`; каждая часть — отдельный пункт второй панели со своим окном общей вкладки (и своим id в `get_tabs` его нет — часть не регистрируется). Сама вкладка не показывается. Так сделаны подразделы «Интерфейса»: ПДА, Инвентарь, HUD, Шрифты, Хитмарки |
 
 `register(tab_id, desc, opts)` — одна строка (`desc` — таблица) или несколько колонок одной строки (массив таблиц). Повтор `"вкладка:id"` — отказ. Вкладку можно зарегистрировать после строк; строки незарегистрированной вкладки не показываются.
 
+
+Окно настроек — две панели и экран вкладки (макет: `plans/options_window/analysis.md`). В первой панели разделы (`category`): `video`, `sound`, `game`, `controls`, `interface`, `alife`, `optimizations`, `addons`; во второй — вкладки выбранного раздела, по `order`. Вкладка аддона всегда в разделе «Аддоны», своих кнопок аддон не делает: панель прокручивается сама. Слотов кнопок `gw_tab_slot_*` и пагинатора больше нет, `gw_options.SLOT_BUTTONS` и `SLOT_TAB_PREFIX` удалены.
+
 Legacy-вкладки базы (`video`, `controls`, `interface`, `mutants`, `weather`, `optimizations`) создают свои строки при постройке окна настроек, поэтому реестр узнаёт их id только после первого открытия окна в этом Lua-состоянии. Строка аддона с id строки такой вкладки отклоняется: после постройки окна — сразу (`... is refused: the base tab [<вкладка>] has a row with this id`), до неё — при постройке (`gw_options.build: the row of [<владелец>] with option [<вкладка:id>] is left out ...`). Если в хранилище вкладки уже есть ключ с этим именем, `register` ещё до постройки предупреждает. Давайте своим строкам id с префиксом `<id аддона>_`.
+
+Строки выбора провайдеров слотов (оформление) — в своих подразделах «Оформление»: `appearance` (раздел «Интерфейс»), `appearance_sound` («Звук»), `appearance_weather` («Аддоны»).
 
 Поля строки (`desc`), основные: `id`, `typ`, `default`, `min`, `max`, `list` (массив значений или `{from, to, step}`), `label_id` (подпись — строка `ui_mm_<label_id>`), `label_text` (готовый текст), `hint_id` (подсказка — строка `ui_mm_<hint_id>_hint`), `precondition()`, `cvar` (значение хранится в консольной переменной, а не в ltx), `get_value()`. У `list` с массивом строк пункт показывается по id строки `ui_mm_list_<id>_item_<значение>` (`<id>` — `list_pref`, если задан); без этих строк перевода пункты будут видны как id; `list_names = true` — показывать значения как есть. Колбэки зависят от типа и вызываются как `fn(handler, ctrl, t)`: `input` и `track` — `on_change`, `check` — `on_check`, `list` — `on_list_item_select`, `button` — `on_click`, `listbox` — `on_click`, `on_db_click`, `on_select`. Колбэк чужого типа (например `on_change` у `check`) молча не вызывается; у всех типов, кроме `button`, колбэки работают только у строки с `default`. Типы `typ`: `check`, `list`, `track`, `input`, `listbox`, `radio`, `button`, `label`, `line`, `image`, `empty`. `radio` и `button` без `tag` (имя шаблона в XML-секции вкладки) — отказ, `false`: общего шаблона у них нет. Для `button` в `tab_generic` есть `tag = "btn_default"`; шаблона `radio` там нет (значения `radio` — id кнопок из XML), свой шаблон добавляется XMLOverride-патчем. Полный набор полей — обработчик окна `gamedata\scripts\ui_mm_opt_main.script` и описания базовых вкладок `ui_mm_opt_*.script`.
 
 Раскладка строки по умолчанию: подпись выровнена вправо и кончается на x = 233, контрол начинается с x = 242 (`list` — с 252); у `track` значение (`value_display = true`) стоит справа от ползунка. Свои координаты задаёт поле `geometry` — таблицы `self`, `label`, `value` (для 16:9 — `ws_self`, `ws_label`, `ws_value`) с полями `x`, `y`, `width`, `height`, `offset_x`, `offset_y`, как у строк базовых вкладок. Строка аддона в базовой вкладке берёт шаблоны по умолчанию (`check_axr`, `track_axr_1`, `list_axr`, ...) из `tab_generic`: в секции базовой вкладки есть только шаблоны её собственных строк. Шаблоны, названные в `tag` / `label_tag` / `value_tag`, ищутся в секции вкладки.
+Координаты `x` и `width` из `geometry` и ширины шаблонов масштабируются под ширину экрана вкладки (множитель `ROW_SCALE` в `ui_mm_opt_main.script`, сейчас `0.9`), поэтому числа старой раскладки остаются годными.
 
 Хранение: `check` — ключ `enable_<id>`, остальные — `<id>`, `listbox` — строка через `", "`. Значения по умолчанию пишутся при открытии окна, введённые — по «Применить». Строка без `default` считается движковым контролом и в ltx не пишется. Две вкладки одного аддона по умолчанию пишут в одну секцию — не повторяйте в них `id` опций.
 
@@ -2912,6 +2922,73 @@ end
 | `ui.Col`, `ui.StyleVar` | `PushStyleColor`, `PushStyleVar` |
 
 **Не привязаны** (и не будут в v1): `Begin` / `End` окна (их делает движок), демо и метрики ImGui, чтение буфера обмена (`GetClipboardText`; запись — `SetClipboardText`), открытие URL, настройки `imgui.ini`, докинг, шрифты, глобальный стиль (`GetStyle`), логирование ImGui, `SetNextWindow*` (окно уже открыто). Время кадра — `tool.dt`. Позже (v2, по запросам авторов): свои примитивы (`DrawList`), картинки (`Image`), сортировка таблиц, опрос клавиш.
+
+## UI-кит мода для аддонов (`addons.ui`)
+
+Кит базы (`gamedata\scripts\gw_ui\`, описание — `plans/options_window/gw_ui_kit.md`) открыт аддонам через фасад: поле `addons.ui` отдаёт модуль `gw_ui_api.script` и грузится при первом обращении. Это **дополнение** к штатному UI движка, а не замена: свои окна, `addons.hud_window`, `addons.mode_panel`, старые контролы и XML-разметка работают как прежде.
+
+| Поле | Что это |
+|---|---|
+| `addons.ui.theme` | палитра, текстуры, шрифты, метрики, длительности анимации, стили кнопок |
+| `addons.ui.draw` | примитивы на `CUIStatic`: `fill`, `surface`, `frame`, `line`, `image`, `text`, `crop`, `animation`, `sheen`, `panel`, `progress` |
+| `addons.ui.layout` | масштаб экрана (`fit`, `rect`) и шаги строк и колонок |
+| `addons.ui.controls` | контролы, фокус и клавиатура: `update(owner)`, `on_keyboard(owner, dik, action)`, `release(owner)`, `set_active_group`, `focused`, `set_focus` |
+| `addons.ui.anim` | время анимации: `ease`, `now`, `tween`, `moving`, `snap`, `pulse`, `sheen` |
+| `addons.ui.atlas` | кэш текстурных узлов: `register`, `source_size`, `use`, `rect`, `reset`, `size`, `frame`, `crop`, `sheen` |
+| `addons.ui.kit` | точка входа кита (`kit.init`, `kit.controls`, `kit.theme` …) |
+| `addons.ui.init`, `.toggle`, `.track`, `.switch`, `.combo`, `.list`, `.edit`, `.button` | конструкторы кита; первый аргумент — `ctx` экрана (`screen.ctx`) |
+| `addons.ui.screen(owner, opts)` | экран кита для окна аддона: то же, что `kit.init(opts)`, но `owner` подставлен, а экран запомнен за окном |
+| `addons.ui.screens(owner)` | экраны окна (копия списка; у окна без экранов — пустая таблица) |
+| `addons.ui.release(owner)` | снять контролы окна (`kit.controls.release`) и забыть его экраны → число снятых с учёта экранов |
+
+`opts` у `screen`: `parent` (корневое окно экрана — обязателен: без него `screen` пишет строку в лог и отдаёт `nil`, рисовать было бы некуда), `popup` (окно, в котором раскрываются списки комбо — диалог экрана, не строка), `width` / `height` (размер макета экрана) или `sx` / `sy` (масштаб), `group` (id группы строк для клавиатурного фокуса), `on_change(ctrl)` (значение контрола изменено игроком), `absolute(ctrl)` (место контрола в окне `popup` — нужно только комбо). Таблица вызывающего не меняется.
+
+### Минимальный пример
+
+```lua
+-- окно аддона: CUIDialogWndEx или CUIScriptWnd со своей XML-разметкой (CUIDialogWndEx - как у окон режимов)
+function wnd:Setup()
+  self.screen = addons.ui.screen(self, {parent = self.base, popup = self.dialog,
+    width = 2560, height = 1440, group = "my_addon"})
+  if not self.screen then
+    return                                   -- окно не передано: строка в лог, экрана нет
+  end
+  local ctx = self.screen.ctx
+  self.screen.draw:fill(48, 121, 735, 943, addons.ui.theme.card, 255, self.base)
+  self.box = addons.ui.toggle(ctx, {x = 48, y = 150, value = true,
+    on_change = function(me) self.enabled = me:GetCheck() end})
+  self.bar = addons.ui.track(ctx, {x = 48, y = 190, w = 259, h = 16, min = 0, max = 10, value = 4,
+    style = "ticked", on_change = function(me) self.count = me:GetIValue() end})
+  self.sw = addons.ui.switch(ctx, {x = 48, y = 230, value = false})
+  self.ok = addons.ui.button(ctx, {x = 48, y = 280, w = 120, h = 28, text = GetString("ui_mm_apply"), style = "action",
+    on_click = function(me) self:Close() end})
+end
+
+function wnd:Update()
+  addons.ui.controls.update(self)            -- наведение, импульс нажатия, ход переключателя
+end
+
+function wnd:OnKeyboard(dik, keyboard_action)
+  if addons.ui.controls.on_keyboard(self, dik, keyboard_action) then
+    return true
+  end
+  return CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+end
+
+function wnd:on_unload()                     -- и при закрытии окна
+  addons.ui.release(self)
+end
+```
+
+### Ограничения
+
+- **Кит не создаёт окон.** Окно (`CUIDialogWndEx` / `CUIScriptWnd`) создаёт, показывает и закрывает аддон, как и раньше: `addons.ui.screen` только разбирает разметку кита (`configs\ui\gw_ui.xml`) и считает масштаб. Свою разметку окна аддон по-прежнему читает через `CScriptXmlInit():ParseFile`, а готовое пустое окно берёт у `addons.hud_window`.
+- **`release` обязателен.** Без `addons.ui.release(self)` в ките остаются фокус окна и раскрытый список комбо; зовите его при закрытии окна и в `on_unload` аддона.
+- **`radio` (`CUITabControl`) из Lua не создаётся** — для вкладок остаётся штатный контрол движка.
+- **Список листается клавиатурой.** У `list` нет полосы прокрутки: движок не отдаёт колесо мыши в Lua, выделение двигают `↑/↓` и `←/→`.
+- **Трек — горячие зоны.** Нажатие и перетаскивание разрешаются зонами полосы (до 64): у длинного диапазона (0…1000) шаг равен ширине/64, точнее — `←/→` с клавиатуры.
+- **Текст — только id локализации.** Пункты `list` и комбо кит переводит сам (`GetString` по id), а подпись кнопки (`kit.button{text}`) и текст `draw:text` / `draw:copy` ставит как есть: передавайте уже переведённую строку — `GetString("id")`. Готовый литерал в UI — нарушение правил проекта.
+- **Комбо раскрывается в `opts.popup`** (диалог экрана), а не в строку: список внутри области прокрутки обрезается её краем.
 
 ## Движок: превью модели, луч, колесо, радиус онлайна
 

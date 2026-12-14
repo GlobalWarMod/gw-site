@@ -172,6 +172,7 @@ importedUpdated: 2026-11-27
 | `addons.imgui_editor_state([state])` | `"hidden"` / `"full"` / `"light"` | same |
 | `addons.imgui_available()` | `bool` | same |
 | `addons.mode_panel()` | the `gw_mode_panel` module | [Mode panel](#mode-panel-addonsmode_panel) |
+| `addons.ui.<field>` | the kit: `screen / screens / release`, constructors and tables | [The mod's UI kit for addons](#the-mods-ui-kit-for-addons-addonsui) |
 | `ui.<Name>(...)` — only inside `draw(ui, tool)` | value, `changed` / `bool` | [ui functions](#ui-functions) |
 
 ### Engine tables for Lua
@@ -367,9 +368,10 @@ Limitations:
 ```lua
 function on_load(ctx)
   -- Your own tab. caption is a string id (by default "ui_mm_<id>").
-  -- The values of an addon tab are in axr_options.ltx, section [<owner>] (here [my_addon])
+  -- The values of an addon tab are in axr_options.ltx, section [<owner>] (here [my_addon]).
+  -- A tab of an addon always lands in the "Addons" category of the second panel
   addons.options.register_tab{
-    id = "my_addon", caption = "st_my_addon_opt_tab", order = 900
+    id = "my_addon", caption = "st_my_addon_opt_tab", order = 900, category = "addons"
   }
 
   -- Tab rows. The label is the string "ui_mm_<id>", the hint is "ui_mm_<id>_hint";
@@ -413,15 +415,24 @@ end
 | `config` | `axr_options.ltx`, section `[<owner>]` (owner `unknown`: `[<tab id>]`) | `{ file = <ltx name \| ini_file_ex \| function>, section = <section> }` |
 | `create` | — | a function that returns the tab window (without it, a generic tab built from registry rows). The window must have `InitControls(x, y, xml, handler, def)` and set `handler["<id>_scroll_v"]` |
 | `xml_section` | `tab_generic` | the section of `ui_mm_opt.xml` with the row templates of the tab. An addon tab uses `tab_generic` even with `create` (`tab_<id>` is only for base tabs). The addon adds its own section with an XMLOverride patch of `ui_mm_opt.xml` and `ui_mm_opt_16.xml` and names it here |
-| `button` | a slot button (if there are too few, pages; see below) | the id of an existing window button. You cannot specify a `gw_tab_slot_*` slot button: it is refused |
+| `category` | for an addon tab it is always `addons` | the panel of the window: `video`, `sound`, `game`, `controls`, `interface`, `alife`, `optimizations`, `addons`. A tab of an addon (owner is not `core`) lands in "Addons" whatever it asks for - that is the only place where the settings of addons live |
+| `button` | not used | kept for compatibility: the window makes the rows of the panels from `caption` itself, the button named here is ignored |
+| `split` | — | cuts the tab into subsections of the second panel: an array `{id, from = <id of the anchor row>, caption}`. The rows of the tab are built as usual and then cut by the `from` anchors; every part is a row of the second panel with its own window of the generic tab (it is not in `get_tabs`: a part is not registered). The base tab itself is not shown. The subsections of "Interface" are made this way: PDA, Inventory, HUD, Fonts, Hitmarkers |
+
+
+The settings window has two panels and the tab area (layout: `plans/options_window/analysis.md`). The first panel holds the categories (`category`): `video`, `sound`, `game`, `controls`, `interface`, `alife`, `optimizations`, `addons`; the second one holds the tabs of the chosen category, in `order`. A tab of an addon is always in the "Addons" category and makes no buttons of its own: the panel scrolls by itself. The `gw_tab_slot_*` slot buttons and the pager are gone, `gw_options.SLOT_BUTTONS` and `SLOT_TAB_PREFIX` are removed.
 
 `register(tab_id, desc, opts)` adds one row (`desc` is a table) or several columns of one row (an array of tables). A duplicate `"tab:id"` is refused. You can register a tab after its rows. Rows of an unregistered tab are not shown.
+
+The rows of the choice of a slot provider (the appearance) are subsections of their own, "Appearance": `appearance` (the "Interface" category), `appearance_sound` ("Sound"), `appearance_weather` ("Addons").
 
 Legacy base tabs (`video`, `controls`, `interface`, `mutants`, `weather`, `optimizations`) create their rows when the settings window is built. So the registry learns their ids only after the window is opened for the first time in this Lua state. An addon row with the row id of such a tab is rejected: right away after the window is built (`... is refused: the base tab [<tab>] has a row with this id`), and before that, at build time (`gw_options.build: the row of [<owner>] with option [<tab:id>] is left out ...`). If the tab storage already has a key with this name, `register` warns even before the build. Give your rows ids with the prefix `<addon id>_`.
 
 The main row fields (`desc`): `id`, `typ`, `default`, `min`, `max`, `list` (an array of values or `{from, to, step}`), `label_id` (the label is the string `ui_mm_<label_id>`), `label_text` (a ready text), `hint_id` (the hint is the string `ui_mm_<hint_id>_hint`), `precondition()`, `cvar` (the value is kept in a console variable, not in ltx), `get_value()`. For a `list` with an array of strings, an item is shown by the string id `ui_mm_list_<id>_item_<value>` (`<id>` is `list_pref` if set). Without these translation strings, items are shown as ids. `list_names = true` shows the values as they are. Callbacks depend on the type and are called as `fn(handler, ctrl, t)`: `input` and `track` use `on_change`, `check` uses `on_check`, `list` uses `on_list_item_select`, `button` uses `on_click`, and `listbox` uses `on_click`, `on_db_click`, `on_select`. A callback of another type (for example `on_change` on a `check`) is silently not called. For all types except `button`, callbacks work only on a row with `default`. The `typ` types: `check`, `list`, `track`, `input`, `listbox`, `radio`, `button`, `label`, `line`, `image`, `empty`. `radio` and `button` without `tag` (the template name in the XML section of the tab) are refused with `false`: they have no common template. For `button` in `tab_generic` there is `tag = "btn_default"`. There is no `radio` template there (the `radio` values are button ids from the XML), so add your own template with an XMLOverride patch. The full set of fields is in the window handler `gamedata\scripts\ui_mm_opt_main.script` and the base tab descriptions `ui_mm_opt_*.script`.
 
 The default row layout: the label is right-aligned and ends at x = 233, and the control starts at x = 242 (`list` at 252). For `track`, the value (`value_display = true`) is to the right of the slider. You set your own coordinates with the `geometry` field: the tables `self`, `label`, `value` (for 16:9, `ws_self`, `ws_label`, `ws_value`) with the fields `x`, `y`, `width`, `height`, `offset_x`, `offset_y`, as in the rows of base tabs. An addon row in a base tab takes the default templates (`check_axr`, `track_axr_1`, `list_axr`, ...) from `tab_generic`: the section of a base tab has only the templates of its own rows. Templates named in `tag` / `label_tag` / `value_tag` are looked up in the tab section.
+
+The `x` and `width` of `geometry` and the widths of the templates are scaled to the width of the tab area (the `ROW_SCALE` factor of `ui_mm_opt_main.script`, `0.9` now), so the numbers of the old layout stay valid.
 
 Storage: `check` uses the key `enable_<id>`, the others use `<id>`, and `listbox` is a string joined with `", "`. Default values are written when the window opens, and entered values are written on "Apply". A row without `default` counts as an engine control and is not written to ltx. Two tabs of one addon write to the same section by default, so do not repeat option `id`s in them.
 
@@ -2907,6 +2918,73 @@ The window must have a menu bar: `flags = {menu_bar = true}` at registration, ot
 | `ui.Col`, `ui.StyleVar` | `PushStyleColor`, `PushStyleVar` |
 
 **Not bound** (and will not be in v1): `Begin` / `End` of the window (the engine does them), the ImGui demo and metrics, reading the clipboard (`GetClipboardText`; writing is `SetClipboardText`), opening URLs, `imgui.ini` settings, docking, fonts, the global style (`GetStyle`), ImGui logging, `SetNextWindow*` (the window is already open). The frame time is `tool.dt`. Later (v2, on request from authors): custom primitives (`DrawList`), images (`Image`), table sorting, key polling.
+## The mod's UI kit for addons (`addons.ui`)
+
+The kit of the base game (`gamedata\scripts\gw_ui\`, description — `plans/options_window/gw_ui_kit.md`) is open to addons through the facade: the field `addons.ui` gives the module `gw_ui_api.script` and is loaded at the first use. It is an **addition** to the engine UI, not a replacement: your own windows, `addons.hud_window`, `addons.mode_panel`, the old controls and XML layouts work as before.
+
+| Field | What it is |
+|---|---|
+| `addons.ui.theme` | palette, textures, fonts, metrics, animation durations, button styles |
+| `addons.ui.draw` | primitives on `CUIStatic`: `fill`, `surface`, `frame`, `line`, `image`, `text`, `crop`, `animation`, `sheen`, `panel`, `progress` |
+| `addons.ui.layout` | the scale of the screen (`fit`, `rect`) and the steps of rows and columns |
+| `addons.ui.controls` | controls, focus and keyboard: `update(owner)`, `on_keyboard(owner, dik, action)`, `release(owner)`, `set_active_group`, `focused`, `set_focus` |
+| `addons.ui.anim` | animation time: `ease`, `now`, `tween`, `moving`, `snap`, `pulse`, `sheen` |
+| `addons.ui.atlas` | cache of textured nodes: `register`, `source_size`, `use`, `rect`, `reset`, `size`, `frame`, `crop`, `sheen` |
+| `addons.ui.kit` | the entry point of the kit (`kit.init`, `kit.controls`, `kit.theme` …) |
+| `addons.ui.init`, `.toggle`, `.track`, `.switch`, `.combo`, `.list`, `.edit`, `.button` | the constructors of the kit; the first argument is the `ctx` of the screen (`screen.ctx`) |
+| `addons.ui.screen(owner, opts)` | the kit screen of the addon window: the same `kit.init(opts)`, but the `owner` is filled in and the screen is remembered for the window |
+| `addons.ui.screens(owner)` | the screens of the window (a copy of the list; an empty table for a window without screens) |
+| `addons.ui.release(owner)` | releases the controls of the window (`kit.controls.release`) and forgets its screens → the number of screens let go |
+
+`opts` of `screen`: `parent` (the root window of the screen — required: without it `screen` writes a line to the log and gives `nil`, there would be nothing to draw in), `popup` (the window the lists of the combos open in — the dialog of the screen, not a row), `width` / `height` (the design size of the screen) or `sx` / `sy` (the scale), `group` (the id of the group of rows for the keyboard focus), `on_change(ctrl)` (a control value was changed by the player), `absolute(ctrl)` (the place of a control in the `popup` window — only a combo needs it). The table of the caller is not changed.
+
+### Minimal example
+
+```lua
+-- the addon window: CUIDialogWndEx or CUIScriptWnd with its own XML layout (CUIDialogWndEx - as the mode screens)
+function wnd:Setup()
+  self.screen = addons.ui.screen(self, {parent = self.base, popup = self.dialog,
+    width = 2560, height = 1440, group = "my_addon"})
+  if not self.screen then
+    return                                   -- no window was given: a line in the log, no screen
+  end
+  local ctx = self.screen.ctx
+  self.screen.draw:fill(48, 121, 735, 943, addons.ui.theme.card, 255, self.base)
+  self.box = addons.ui.toggle(ctx, {x = 48, y = 150, value = true,
+    on_change = function(me) self.enabled = me:GetCheck() end})
+  self.bar = addons.ui.track(ctx, {x = 48, y = 190, w = 259, h = 16, min = 0, max = 10, value = 4,
+    style = "ticked", on_change = function(me) self.count = me:GetIValue() end})
+  self.sw = addons.ui.switch(ctx, {x = 48, y = 230, value = false})
+  self.ok = addons.ui.button(ctx, {x = 48, y = 280, w = 120, h = 28, text = GetString("ui_mm_apply"), style = "action",
+    on_click = function(me) self:Close() end})
+end
+
+function wnd:Update()
+  addons.ui.controls.update(self)            -- hover, press pulse, movement of the switch
+end
+
+function wnd:OnKeyboard(dik, keyboard_action)
+  if addons.ui.controls.on_keyboard(self, dik, keyboard_action) then
+    return true
+  end
+  return CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+end
+
+function wnd:on_unload()                     -- and when the window closes
+  addons.ui.release(self)
+end
+```
+
+### Limits
+
+- **The kit does not create windows.** The addon creates, shows and closes its window (`CUIDialogWndEx` / `CUIScriptWnd`) as before: `addons.ui.screen` only parses the layout of the kit (`configs\ui\gw_ui.xml`) and counts the scale. The addon still reads its own XML layout with `CScriptXmlInit():ParseFile` and takes a ready empty window from `addons.hud_window`.
+- **`release` is required.** Without `addons.ui.release(self)` the focus of the window and an open list of a combo stay in the kit; call it when the window closes and in `on_unload` of the addon.
+- **`radio` (`CUITabControl`) is not created from Lua** — tabs keep the engine control.
+- **The list is walked by the keyboard.** A `list` has no scroll bar: the engine gives no mouse wheel to Lua, the selection is moved by `↑/↓` and `←/→`.
+- **A track is hot zones.** The press and the drag are resolved by the zones of the bar (at most 64): a long range (0…1000) moves in steps of its width / 64, `←/→` on the keyboard is finer.
+- **Text is a localization id only.** The kit translates the items of a `list` and of a combo itself (`GetString` by the id), but sets the caption of a button (`kit.button{text}`) and `draw:text` / `draw:copy` as given: pass the translated string — `GetString("id")`. A ready literal in the UI breaks the rules of the project.
+- **A combo opens in `opts.popup`** (the dialog of the screen), not in the row: a list inside a scroll view is cut by its edge.
+
 ## Engine: model preview, ray, wheel, online radius
 
 These are engine functions and keys made for the "Base Building" addon, but they are general: any addon can use them. They are not `addons.*`. They are engine exports (`level.*`, `rq_result`, event bus events, section keys). Old functions and fields did not change. On an engine without these changes, the functions do not exist (`level.preview_model_show == nil`), the ray fields are `nil`, the events never arrive, and the section keys are not read. Check that a function exists before you call it.
