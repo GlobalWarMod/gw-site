@@ -68,5 +68,5 @@ npx astro preview      # собранный сайт
 ## Деплой
 
 `.github/workflows/deploy.yml`: сборка, проверка ссылок, публикация в GitHub Pages. В настройках репо: Pages →
-Source = GitHub Actions. Адрес по умолчанию — `https://chugunovroman.github.io/gw-site/`; для своего домена —
+Source = GitHub Actions. Адрес по умолчанию — `https://globalwarmod.github.io/gw-site/`; для своего домена —
 переменные `SITE_URL` и `SITE_BASE=/` (см. `site.config.mjs`).

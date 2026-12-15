@@ -1,9 +1,9 @@
 // Where the site is published and where its data comes from. Change here only.
 
 // GitHub Pages of the repo `gw-site` (project site). For a custom domain set SITE_URL=https://<domain> and SITE_BASE=/.
-export const SITE_URL = process.env.SITE_URL || 'https://chugunovroman.github.io';
+export const SITE_URL = process.env.SITE_URL || 'https://globalwarmod.github.io';
 export const SITE_BASE = process.env.SITE_BASE ?? '/gw-site';
-export const SITE_REPO = process.env.SITE_REPO || 'ChugunovRoman/gw-site';
+export const SITE_REPO = process.env.SITE_REPO || 'GlobalWarMod/gw-site';
 
 // Release index of the launcher: index.json (launcher builds, mod versions), media.json, news.json.
 export const RELEASES_RAW = 'https://raw.githubusercontent.com/Global-War-Releases/index/master/';
