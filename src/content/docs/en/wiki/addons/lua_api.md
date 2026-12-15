@@ -2927,16 +2927,19 @@ The kit of the base game (`gamedata\scripts\gw_ui\`, description — `plans/opti
 | `addons.ui.theme` | palette, textures, fonts, metrics, animation durations, button styles |
 | `addons.ui.draw` | primitives on `CUIStatic`: `fill`, `surface`, `frame`, `line`, `image`, `text`, `crop`, `animation`, `sheen`, `panel`, `progress` |
 | `addons.ui.layout` | the scale of the screen (`fit`, `rect`) and the steps of rows and columns |
-| `addons.ui.controls` | controls, focus and keyboard: `update(owner)`, `on_keyboard(owner, dik, action)`, `release(owner)`, `set_active_group`, `focused`, `set_focus` |
+| `addons.ui.controls` | controls, focus and keyboard: `update(owner)`, `on_keyboard(owner, dik, action[, native_keyboard])`, `suspend(owner)`, `release(owner)`, `set_active_group`, `focused`, `set_focus` |
 | `addons.ui.anim` | animation time: `ease`, `now`, `tween`, `moving`, `snap`, `pulse`, `sheen` |
 | `addons.ui.atlas` | cache of textured nodes: `register`, `source_size`, `use`, `rect`, `reset`, `size`, `frame`, `crop`, `sheen` |
 | `addons.ui.kit` | the entry point of the kit (`kit.init`, `kit.controls`, `kit.theme` …) |
-| `addons.ui.init`, `.toggle`, `.track`, `.switch`, `.combo`, `.list`, `.edit`, `.button` | the constructors of the kit; the first argument is the `ctx` of the screen (`screen.ctx`) |
+| `addons.ui.init`, `.toggle`, `.track`, `.switch`, `.combo`, `.list`, `.edit`, `.button`, `.selection_card`, `.radio`, `.scroll_view` | the constructors of the kit; the first argument is the `ctx` of the screen (`screen.ctx`) |
+| `addons.ui.templates` | access to profiled `gw_ui.xml` templates: `new(profile[, xml])` |
 | `addons.ui.screen(owner, opts)` | the kit screen of the addon window: the same `kit.init(opts)`, but the `owner` is filled in and the screen is remembered for the window |
 | `addons.ui.screens(owner)` | the screens of the window (a copy of the list; an empty table for a window without screens) |
 | `addons.ui.release(owner)` | releases the controls of the window (`kit.controls.release`) and forgets its screens → the number of screens let go |
 
 `opts` of `screen`: `parent` (the root window of the screen — required: without it `screen` writes a line to the log and gives `nil`, there would be nothing to draw in), `popup` (the window the lists of the combos open in — the dialog of the screen, not a row), `width` / `height` (the design size of the screen) or `sx` / `sy` (the scale), `group` (the id of the group of rows for the keyboard focus), `on_change(ctrl, reason)` (a control value was changed by the player; for a list `reason = "double_click"` — the second click on the same row within 250 ms, as the double click of the engine), `absolute(ctrl)` (the place of a control in the `popup` window — only a combo needs it). The table of the caller is not changed.
+
+If a control constructor receives `on_change(ctrl, reason)`, the kit calls it instead of the screen callback. For example, the check box and track below have separate handlers.
 
 ### Minimal example
 
@@ -2964,10 +2967,9 @@ function wnd:Update()
 end
 
 function wnd:OnKeyboard(dik, keyboard_action)
-  if addons.ui.controls.on_keyboard(self, dik, keyboard_action) then
-    return true
-  end
-  return CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+  return addons.ui.controls.on_keyboard(self, dik, keyboard_action, function(key, action)
+    return CUIScriptWnd.OnKeyboard(self, key, action)
+  end)
 end
 
 function wnd:on_unload()                     -- and when the window closes
@@ -2977,17 +2979,51 @@ end
 
 Styles of the slider `addons.ui.track`: without `style` — the bar of the options window, `style = "ticked"` — with a mark under every stop, `style = "segments"` — a segmented gauge (a row of cells filled up to the value and a wide thumb), `style = "toggle"` (or `addons.ui.switch`) — a switch of two values. With `style = "segments"` there are `accent` — the color of the fill and of the thumb (an RGB triplet, e.g. `theme.channel_r`; `theme.control.bar_fill` by default) and `segments` — the number of cells (`theme.metrics.segment_count`, 25 by default).
 
-Styles of the check box `addons.ui.toggle`: without `style` — a usual check box (a square), `style = "row"` — the check box as a row button (as the toggles of the last stand window): the whole given width is a button with a plate and a frame, the box with its mark on the left, `text` is the caption next to the box and on the right there is the state text (`on_text` / `off_text`, the strings `ui_mm_option_on` / `ui_mm_option_off` by default). `GetCheck` / `SetCheck` / `activate` are the same for both styles; the height of the row button is `theme.metrics.toggle_row_height`.
+Styles of the check box `addons.ui.toggle`: without `style` — a usual check box (a square), `style = "row"` — the check box as a row button (as the toggles of the last stand window): the whole given width is a button with a plate and a frame, the box with its mark on the left, `text` is the caption next to the box and on the right there is the state text (`on_text` / `off_text`, the strings `ui_mm_option_on` / `ui_mm_option_off` by default). `GetCheck` / `SetCheck` / `activate` are the same for both styles; the height of the row button is `theme.metrics.toggle_row_height`, its default width is `theme.metrics.toggle_row_width` (260).
+
+**Game mode components.** These components use the kit's own XML and do not require a mode's XML:
+
+- `toggle(ctx, {style="row", profile="last_stand", text=GetString("id"), ...})` retains Last Stand's box dimensions, fonts and immediate state change. Without the profile, it uses the compact animated options style.
+- `switch(ctx, {text=GetString("id"), w=320, h=44, font="survival_text10", ...})` creates a clickable row with a caption on the left and switch on the right. `layout_switch_row(x,y,w,h,sx,sy,text,font)` updates its layout and caption; adaptive templates include `survival_text10`, `survival_text11`, and `survival_text14`.
+- `button(ctx, {style="survival", ...})`, plus `survival_choice` and `survival_start`, provides Survival's bronze buttons with the original opacity, selected inner border and dashed disabled outline. `survival_choice` adds the press scale pulse. The `survival_award` style preserves the awards dialog’s gold palette, `button` / `button_selected` textures and opaque fill; the base game’s awards dialog uses this same component.
+- `button(ctx, {style=addons.ui.theme.last_stand_button.action, size="last_stand_action24", ...})` creates flat Last Stand buttons with immediate hover feedback. Profiles: `default`, `field`, `enemy`, `image`, `emptyimage`, `action`, `primary`, `empty`, `role`, `pick`. For these profiles, `caption_layout={x,y,w,h,align,complex}` sets the caption area; `frame_visible=false` hides the border and `decoration_visible=false` hides all decoration while retaining the click area. Call `repaint()` after changing these fields; do not mutate shared theme tables.
+- `button(ctx, {style="meat_back" ...})` and `style="meat_start"` are Meatgrinder footer buttons. `text` is the main caption and `subtitle` is the key hint or arrow; pass already localized strings. Sizes and fonts match the original; `layout()` scales both captions. `busy=true` dims the launch background; disable input separately with `Enable(false)`.
+- `track(ctx, {style="influence", min=1, max=100, ...})` is the Last Stand percentage slider: 25 cells, a colored thumb and fill, with a 451×28 design area. Change the range with `SetOptIBounds` and the value with `SetIValue`; `layout` scales drawing and input together.
+- `edit(ctx, {template="last_stand_edit", bare=true, padding=0, name="my_edit", on_commit=fn, on_cancel=fn, ...})` uses an original native editor template without an extra background. `template`, `bare`, `padding`, and `name` are optional; the default editor keeps its existing appearance. Callbacks receive the kit control. Pass commit/cancel handlers to the constructor: the engine invokes only the first handler for a name/event pair.
+- `templates.new(profile, xml)` accesses the `last_stand`, `survival`, `meat`, and `inventory` profiles in the independent `gw_ui.xml`. Without `xml`, it loads the file; `source` exposes the underlying XML object. The wrapper prefixes template names except shared `image`, `line`, and `button`. Use a context with `source` for ordinary kit controls and the wrapper for original screen templates.
+- `scroll_view(ctx, opts)` creates a native scroll view; `opts.template` defaults to `scroll`, and optional `x/y/w/h` use design coordinates scaled by `ctx.sx/sy`. The context supplies an XML object containing the template and a `parent`. The caller retains responsibility for adding content through `AddWindow` and choosing its ownership.
+- `draw:border(id, x, y, w, h, color, alpha, parent, dashed)` draws a solid or dashed border; `draw:font(id, node, template)` changes the font profile of an existing caption. `draw.new({on_node=fn, ...})` calls `fn(id, node)` when a decoration is used so a screen can hide unused nodes after each frame. Decorations remain disabled for input after being shown again.
+- `selection_card(ctx, {text=GetString("id"), subtitle=GetString("sub_id"), icon="ui\\...", selected=false, on_click=fn})` creates a 504×110 Meatgrinder card: three backgrounds, an icon, two captions, a selection diamond and a 120 ms opacity change on press. `appearance=addons.ui.theme.difficulty_card.standard` (also `.hard`, `.butcher`) selects the 519×110 difficulty profile. A custom `appearance` table overrides fields of `theme.selection_card` without changing the shared theme.
+- `radio(ctx, {items={{id="a",text=GetString("id")}, ...}, selected="a", on_change=fn})` creates a single-choice group. Without `h`, height is calculated from its items; `SetActiveTab(id)` / `GetActiveId()` use string IDs. This is a Lua component, not a constructor for the engine's `CUITabControl`.
+
+Controls provide `layout(x,y,w,h[,sx,sy])` for repeated layout. Use `layout_switch_row` for a labelled switch to update its caption too. Buttons and cards support `SetSelected(bool)` / `IsSelected()`; `SetText` changes the main caption.
+
+Adapters keep the native geometry and window-position methods (`GetWndPos`, `SetWndPos`, `GetWndSize`, `SetWndSize`, `GetWidth`, `GetHeight`, `IsCursorOverWindow`, `GetAbsoluteRect`). `edit` also exposes `CaptureFocus(bool)`. `button` has `SetTextColor(argb)`; the color survives `repaint()`.
+
+Each control keeps a shallow copy of `ctx`: replacing `ctx.parent`, scale, or a callback after construction does not change existing controls. Use `ctrl:layout(...)` to resize a control; this also works for `list`. An open `combo` popup adopts the field's new scale on its next update.
+
+Changing the active group closes its combo, ends dragging and releases text capture in the previous group. `edit:Show(false)` and `edit:Enable(false)` also release text capture. `Show(true)` preserves an explicit `Enable(false)` state. Initial track presses are clipped to the visible `ctx.scroll` area; an existing drag may continue outside it.
+
+`combo:RemoveAll()` closes its popup, and an empty combo cannot open. Radio navigation skips items with `disabled=true`.
+
+Button constructors accept `on_hover(ctrl, hovered)` so screens can react to hover without replacing control methods.
+
+**Input and lifecycle.** `controls.on_keyboard(owner,dik,action[,native_keyboard])` handles key-binding capture and Escape for an open combo first, then invokes the optional `native_keyboard(dik,action)`, followed by kit navigation. In windows with text fields, pass the base engine window handler as in the example above, without calling it twice. Enter on a focused `edit` captures input; committing calls `on_commit(ctrl)` or, when absent, `on_change(ctrl,"commit")`. Hidden and disabled controls, their immediate containers and a hidden owner are excluded from input. Switch `set_active_group` for nested tabs: Lua does not expose parent traversal.
+
+For a cached window there is `controls.suspend(owner)`: it closes an open combo, ends dragging, clears keyboard capture, focus, hover, and `CaptureFocus` on edits, but preserves registrations, groups, and the controls themselves for the next show. `release(owner)` is the final teardown of a window state: after it, a new screen may be built on the same owner without reusing old callback names. Native callbacks remain attached to the owner until it is destroyed; deleting old containers is still the caller's responsibility.
+
+Without `ctx.absolute`, a combo uses the absolute rectangles of its field and `popup`; `Show(false)` / `Enable(false)` closes its open list. Long selected labels use an ellipsis. `edit:SetWndSize` also resizes the inner editor.
 
 ### Limits
 
 - **The kit does not create windows.** The addon creates, shows and closes its window (`CUIDialogWndEx` / `CUIScriptWnd`) as before: `addons.ui.screen` only parses the layout of the kit (`configs\ui\gw_ui.xml`) and counts the scale. The addon still reads its own XML layout with `CScriptXmlInit():ParseFile` and takes a ready empty window from `addons.hud_window`.
-- **`release` is required.** Without `addons.ui.release(self)` the focus of the window and an open list of a combo stay in the kit; call it when the window closes and in `on_unload` of the addon.
-- **`radio` (`CUITabControl`) is not created from Lua** — tabs keep the engine control.
-- **The list is walked by the keyboard.** A `list` has no scroll bar: the engine gives no mouse wheel to Lua, the selection is moved by `↑/↓` and `←/→`.
-- **A track is hot zones.** The press and the drag are resolved by the zones of the bar (at most 64): a long range (0…1000) moves in steps of its width / 64, `←/→` on the keyboard is finer.
+- **`suspend` and `release` differ.** If a window is only hidden but kept alive (a cached tab, a mode service window), call `controls.suspend(owner)`. `addons.ui.release(owner)` is required on the final close and in `on_unload`: without it, focus state and open popups remain in the kit.
+- **Engine tabs and `radio` differ.** `addons.ui.radio` draws a choice group using the kit; the engine `CUITabControl` remains a separate control.
+- **Lists support the mouse wheel and keyboard.** `list` uses a wheel catcher; arrow keys also move selection. A `list` does not draw its own visible scroll bar.
+- **Dragging a slider requires `IsKeyDown`.** The window calls `controls.update` every frame; the value follows the mouse position within its bounds and step. Without the `IsKeyDown` export, keyboard input remains available.
 - **Text is a localization id only.** The kit translates the items of a `list` and of a combo itself (`GetString` by the id), but sets the caption of a button (`kit.button{text}`) and `draw:text` / `draw:copy` as given: pass the translated string — `GetString("id")`. A ready literal in the UI breaks the rules of the project.
 - **A combo opens in `opts.popup`** (the dialog of the screen), not in the row: a list inside a scroll view is cut by its edge.
+- **A scroll bar on a long combo list.** When a combo has more items than the rows of its window (`theme.metrics.combo_rows` = 10), a scroll bar appears on the right: the thumb is dragged with the mouse, a click on the track moves the thumb to the place of the list. The mouse wheel over the open list also walks the rows.
 
 ## Engine: model preview, ray, wheel, online radius
 

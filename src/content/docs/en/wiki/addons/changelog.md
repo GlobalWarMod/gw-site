@@ -11,6 +11,10 @@ The versioning policy and a list of changes that matter to an addon author. **Th
 
 See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeline/)", "[How-to and FAQ](../howto/)", "[Addons](../)".
 
+2026-12-15 — Fixed: isolated control contexts, input release on tab changes and hiding, screen recreation, list scaling, the default `scroll_view` template, and the split between `suspend` and `release` for a cached window. Options correctly roll back changes and refresh native token combos on reopening.
+
+2026-12-15 — Added: `addons.ui.templates`, `scroll_view`, the `influence` slider profile, native editor options, shared mode drawing primitives. Fixed: showing decorations again keeps input disabled; percentage commit callbacks are registered once.
+
 ## Versioning policy
 
 - **One version for everything.** The Addons API (manifest, `addons.*`, events, saves) and the Plugin API (`gwp_api.h`) share one `MAJOR.MINOR.PATCH` version, currently `0.1.0`. In the log and in `addon_list` it is called `Plugin API` (`* [addons] Plugin API 0.1.0, platform ...`). It is the same number.
@@ -59,6 +63,42 @@ Only what an addon author sees.
 - Added: documentation for the existing `level.command_*` camera, input and NPC selection functions, `level.evolution_*` body control and feedback functions, and `saved_game_dossier_info` save metadata reader. Covers types, limits, lifecycle and consuming pending events: [command mode](../lua_api/#engine-command-mode-levelcommand_), [Evolution](../lua_api/#engine-body-control-in-evolution-levelevolution_), [dossier](../lua_api/#engine-save-dossier-saved_game_dossier_info).
 
 
+### 2026-12-15 — kit: Meatgrinder footer buttons
+
+- Added: `meat_back` and `meat_start` styles with the original textures, fonts and secondary caption.
+- Optimizations: Back and Start use shared `kit.button`; local drawing and handlers were removed. Hover, scaling and launch locking are covered by tests.
+
+### 2026-12-15 — kit: Last Stand buttons
+
+- Added: `theme.last_stand_button` flat button profiles with the original colors, fonts and immediate hover feedback.
+- Optimizations: screen buttons, picker cards and clickable fields use `kit.button`; local state drawing and handler registration were removed.
+- Fixes: the hidden empty-slot border and the invisible dropdown dismissal area remain hidden after repainting.
+
+### 2026-12-15 — kit: Survival awards button
+
+- Added: the `survival_award` style with the original awards dialog’s gold palette.
+- Optimizations: Survival menu and awards buttons use shared `kit.button`; removed the local button handlers and duplicated animation calculations.
+- Fixes: Continue plays one click sound instead of two; closing awards releases the kit state.
+
+### 2026-12-15 — shared mode components and kit input
+
+- Added: `selection_card` choice cards, the `radio` facade, Survival bronze button styles, independent mode font templates and row profiles.
+- Fixed: keyboard input and text commits, hidden control activation, combo placement without a screen callback and closing when hidden. Options checkboxes follow a two-column grid; mixed rows stay together.
+- Verification in the built game remains required: the stand does not reproduce final font rendering or engine input routing.
+
+### `addons.ui` fixes
+
+- A control’s `on_change` now runs instead of the screen callback. Clicking a track to dismiss a combo leaves its value unchanged; deselecting a `plate` button hides its inner border.
+
+
+### 2026-12-15 — kit: a scroll bar for a long combo list
+
+- An open `addons.ui.combo` list longer than its window (more than `theme.metrics.combo_rows` = 10 items) now has a
+  scroll bar on the right — a track and a thumb. The thumb is dragged with the mouse, a click on the track moves it to
+  the place of the list: a long list (screen resolutions, sound devices) no longer has to be scrolled with the wheel for
+  long. The rows and the text of the list are narrower by the width of the bar, so a click on it does not pick the row
+  under it.
+
 ### 2026-12-15 — kit: a check box as a row button (`style = "row"`), the check boxes of the options are buttons
 
 - `addons.ui.toggle` got a new style `style = "row"` — the check box as a row button, as the toggles of the last stand
@@ -66,9 +106,11 @@ Only what an addon author sees.
   its mark on the left, `text` is the caption next to it and the state text is on the right (`on_text` / `off_text`,
   the strings `ui_mm_option_on` / `ui_mm_option_off` by default). `GetCheck` / `SetCheck` / `activate` are the same
   for both styles; the height of the button is `theme.metrics.toggle_row_height`.
-- The options window draws its check rows with that button: a check row is a row button with its caption and
-  "ON / OFF". A row where a check box stood in two columns (two check boxes in a row, the "Auto" box next to a slider,
-  a check box next to a list) is laid out as separate rows - every column on a row of its own.
+- The options window draws its check rows with that button: a check row is a compact row button with its caption and
+  "ON / OFF" (`theme.metrics.toggle_row_width`, 260 — the length of the longest caption, not the whole row). A row
+  of two check boxes stays one row: the buttons share its width (`theme.metrics.toggle_col_gap`, the first at the left
+  edge, the second at the right one). A mixed row (the "Auto" box next to a slider, a check box next to a list) is
+  laid out as separate rows - every column on a row of its own.
 - In the last stand window the mark of a check box and the arrows drawn with lines are no longer flipped: the angle
   of a line is set with a minus (`-atan2`), as the kit does.
 
