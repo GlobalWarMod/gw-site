@@ -47,6 +47,25 @@ preview    = ui\slots_preview\ui_cursor
 
 `save_bound` together with `apply = restart` or `apply = live` is not supported: the slot is treated as `menu`.
 
+### Variants of a slot by the base
+
+Besides `core`, the base may give a slot variants of its own — for example `ui.hud` has two: `relic` and `aurelius` (a HUD the scripts of the base draw over the standard one). They are not addons: a section `[<slot>.provider.<id>]` in the same `slots.ltx`, and such a variant has no file set.
+
+```ini
+; configs\misc\slots\slots.ltx
+[ui.hud.provider.relic]
+; the name string id; the default is st_slot_provider_<id>
+name        = st_slot_ui_hud_relic
+; the description string id for the "Details" window (optional)
+description = st_slot_ui_hud_relic_desc
+; the preview texture without .dds, 4:3 - a file in the base gamedata\textures\ (optional)
+preview     = ui\slots_preview\ui_hud_relic
+```
+
+- In the options list such a variant stands next to `core` and the providers of addons, it is chosen and stored the same way (`appdata\addons.ltx [slots]`, `-slot ui.hud=relic`, `addons.slot_select`), and the details window marks it as "Built into the game".
+- It has no keys besides `name`, `description` and `preview` (the engine logs `~ [slots] ...: '<key>' is not read for a provider of the base ...`): it brings no files and has no `entry`. The scripts of the base read the choice — `addons.slot_active("<slot>")` — and learn about a switch from `ui_on_slot_live_applied`.
+- A variant id equal to `core` is refused; `[world.provider.*]` is ignored — the providers of the world are location packs. An addon with the same provider id does not get into that slot (`~ [addon:<id>] [slot.<slot>]: the slot has a provider of the base with this id already, ignored`).
+
 Base game slots. The engine does not check which files are in a set: it overlays the whole set folder. The "Purpose" column describes the convention for what to put into a provider set.
 
 | Slot | Purpose | `apply` | `save_bound` |

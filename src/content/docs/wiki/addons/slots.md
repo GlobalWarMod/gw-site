@@ -47,6 +47,25 @@ preview    = ui\slots_preview\ui_cursor
 
 `save_bound` вместе с `apply = restart` или `apply = live` не поддерживается: слот считается `menu`.
 
+### Варианты слота от базы
+
+Кроме `core` база может дать слоту свои варианты — например, у `ui.hud` их два: `relic` и `aurelius` (HUD, который рисуют скрипты базы поверх стандартного). Это не аддоны: секция `[<слот>.provider.<id>]` в том же `slots.ltx`, файлового набора у такого варианта нет.
+
+```ini
+; configs\misc\slots\slots.ltx
+[ui.hud.provider.relic]
+; id строки названия; по умолчанию st_slot_provider_<id>
+name        = st_slot_ui_hud_relic
+; id строки описания для окна «Подробнее» (необязательно)
+description = st_slot_ui_hud_relic_desc
+; текстура превью без .dds, 4:3 - файл в gamedata\textures\ базы (необязательно)
+preview     = ui\slots_preview\ui_hud_relic
+```
+
+- В списке настроек такой вариант стоит рядом с `core` и провайдерами аддонов, выбирается и запоминается так же (`appdata\addons.ltx [slots]`, `-slot ui.hud=relic`, `addons.slot_select`), в окне подробностей помечен как «Встроено в игру».
+- Других ключей, кроме `name`, `description` и `preview`, у него нет (движок пишет в лог `~ [slots] ...: '<ключ>' is not read for a provider of the base ...`): своих файлов он не приносит и точки входа `entry` не имеет. Выбор читают скрипты базы — `addons.slot_active("<слот>")`, а о смене узнают из `ui_on_slot_live_applied`.
+- Ид варианта, совпадающий с `core`, не принимается; `[world.provider.*]` игнорируется — провайдеры мира это паки локаций. Аддон с тем же идом провайдера в этот слот не попадает (`~ [addon:<id>] [slot.<слот>]: the slot has a provider of the base with this id already, ignored`).
+
 Слоты базы. Какие файлы входят в набор, движок не проверяет — он накладывает папку набора целиком; столбец «Назначение» описывает соглашение, что положить в набор провайдера.
 
 | Слот | Назначение | `apply` | `save_bound` |

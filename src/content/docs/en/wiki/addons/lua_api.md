@@ -2936,7 +2936,7 @@ The kit of the base game (`gamedata\scripts\gw_ui\`, description — `plans/opti
 | `addons.ui.screens(owner)` | the screens of the window (a copy of the list; an empty table for a window without screens) |
 | `addons.ui.release(owner)` | releases the controls of the window (`kit.controls.release`) and forgets its screens → the number of screens let go |
 
-`opts` of `screen`: `parent` (the root window of the screen — required: without it `screen` writes a line to the log and gives `nil`, there would be nothing to draw in), `popup` (the window the lists of the combos open in — the dialog of the screen, not a row), `width` / `height` (the design size of the screen) or `sx` / `sy` (the scale), `group` (the id of the group of rows for the keyboard focus), `on_change(ctrl)` (a control value was changed by the player), `absolute(ctrl)` (the place of a control in the `popup` window — only a combo needs it). The table of the caller is not changed.
+`opts` of `screen`: `parent` (the root window of the screen — required: without it `screen` writes a line to the log and gives `nil`, there would be nothing to draw in), `popup` (the window the lists of the combos open in — the dialog of the screen, not a row), `width` / `height` (the design size of the screen) or `sx` / `sy` (the scale), `group` (the id of the group of rows for the keyboard focus), `on_change(ctrl, reason)` (a control value was changed by the player; for a list `reason = "double_click"` — the second click on the same row within 250 ms, as the double click of the engine), `absolute(ctrl)` (the place of a control in the `popup` window — only a combo needs it). The table of the caller is not changed.
 
 ### Minimal example
 
@@ -2974,6 +2974,10 @@ function wnd:on_unload()                     -- and when the window closes
   addons.ui.release(self)
 end
 ```
+
+Styles of the slider `addons.ui.track`: without `style` — the bar of the options window, `style = "ticked"` — with a mark under every stop, `style = "segments"` — a segmented gauge (a row of cells filled up to the value and a wide thumb), `style = "toggle"` (or `addons.ui.switch`) — a switch of two values. With `style = "segments"` there are `accent` — the color of the fill and of the thumb (an RGB triplet, e.g. `theme.channel_r`; `theme.control.bar_fill` by default) and `segments` — the number of cells (`theme.metrics.segment_count`, 25 by default).
+
+Styles of the check box `addons.ui.toggle`: without `style` — a usual check box (a square), `style = "row"` — the check box as a row button (as the toggles of the last stand window): the whole given width is a button with a plate and a frame, the box with its mark on the left, `text` is the caption next to the box and on the right there is the state text (`on_text` / `off_text`, the strings `ui_mm_option_on` / `ui_mm_option_off` by default). `GetCheck` / `SetCheck` / `activate` are the same for both styles; the height of the row button is `theme.metrics.toggle_row_height`.
 
 ### Limits
 

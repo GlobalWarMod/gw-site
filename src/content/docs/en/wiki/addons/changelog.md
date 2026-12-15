@@ -55,6 +55,53 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 Only what an addon author sees.
 
 
+### 2026-12-15 — kit: a check box as a row button (`style = "row"`), the check boxes of the options are buttons
+
+- `addons.ui.toggle` got a new style `style = "row"` — the check box as a row button, as the toggles of the last stand
+  window: the whole given width is a button (a plate, a frame, the selected shade while the box is on), the box with
+  its mark on the left, `text` is the caption next to it and the state text is on the right (`on_text` / `off_text`,
+  the strings `ui_mm_option_on` / `ui_mm_option_off` by default). `GetCheck` / `SetCheck` / `activate` are the same
+  for both styles; the height of the button is `theme.metrics.toggle_row_height`.
+- The options window draws its check rows with that button: a check row is a row button with its caption and
+  "ON / OFF". A row where a check box stood in two columns (two check boxes in a row, the "Auto" box next to a slider,
+  a check box next to a list) is laid out as separate rows - every column on a row of its own.
+- In the last stand window the mark of a check box and the arrows drawn with lines are no longer flipped: the angle
+  of a line is set with a minus (`-atan2`), as the kit does.
+
+### 2026-12-15 — kit: a segmented slider (`style = "segments"`)
+
+- `addons.ui.track` got a new style `style = "segments"` — a segmented gauge (a row of cells filled up to the value and
+  a wide thumb), the look of the share bar of the factions in the last stand window. `accent` is the color of the fill
+  and of the thumb (an RGB triplet, `theme.control.bar_fill` by default), `segments` is the number of cells (by default
+  `theme.metrics.segment_count`, 25). The value, `GetIValue` / `SetIValue` and the drag work as on a usual slider.
+- The kit palette got the three channel colors `theme.channel_r`, `theme.channel_g`, `theme.channel_b`: the options
+  window paints the rows of the RGB editing with them.
+
+### 2026-12-15 — the `ui.hud` slot: HUD variants of the base itself and their previews
+
+- In the slot catalog (`configs\misc\slots\slots.ltx`) the base may now give a slot variants of its own — a section
+  `[<slot>.provider.<id>]` with the keys `name`, `description` and `preview`. Such a variant has no file set and no
+  `entry`: it is not an addon, the scripts of the base read the choice (`addons.slot_active`) and learn about a switch
+  from `ui_on_slot_live_applied`.
+- In the settings a variant of the base stands in the list next to `core` and the providers of addons, it is chosen and
+  stored as any provider (`appdata\addons.ltx [slots]`, `-slot <slot>=<id>`, `addons.slot_select`), and the details
+  window marks it as built in. The preview is the `preview` key, a texture in the base `gamedata\textures\`.
+- The base gave its own variants to the `ui.hud` slot: `relic` (the HUD of the Bodycam mode) and `aurelius` (the
+  Aurelius HUD); the HUD choice is no longer a separate option in the "HUD" section, but a slot row of "Appearance".
+- An addon with the same provider id does not get into such a slot (`~ [addon:<id>] [slot.<slot>]: the slot has a
+  provider of the base with this id already, ignored`).
+
+### 2026-12-15 — kit: a double click of a list, the keyboard skips disabled rows, slanted lines
+
+- A double click on a row of a list (`addons.ui.list`): the change callback (`on_change` / `ctx.on_change`) gets
+  `reason = "double_click"` as the second argument — the second click on the same row within 250 ms (the rows of the
+  list of the kit are buttons, the engine double click event never reaches them, so the list counts the time between
+  the clicks itself). Rows of the settings window lists with `on_db_click` get the double click again.
+- The keyboard of the kit skips disabled rows (`Enable(false)`), and a screen made by `addons.ui.screen` works from the
+  keyboard without an explicit `set_active_group`: the first group of the screen becomes the active one.
+- Lines drawn by `draw:line` / `draw:arrow` (`draw:line_id`) are no longer mirrored: the angle is set as `-atan2`, the
+  way the engine does it (the arrow of a combo and the tick of a check box pointed the wrong way).
+
 ### 2026-12-15 — the mod's UI kit for addons: `addons.ui`
 
 The kit that draws the mode screens and the settings window is now open to addons: the field `addons.ui` gives it whole
