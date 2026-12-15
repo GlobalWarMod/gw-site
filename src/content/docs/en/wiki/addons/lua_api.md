@@ -4031,6 +4031,130 @@ The engine gives the full list of addons (content addons, addons with a Lua part
 
 - `addon_lua.addons()` is an array `{id, version, type, state, reason, dir, lua_entry, plugin, plugin_state, game_version, depends, load_after}` in the order of addons, as in `addon_list`. `state`: `discovered`, `active`, `failed`, `skipped`, `disabled`. `depends` and `load_after` are arrays of ids.
 - `addon_lua.api_version()` is the version of the engine's Addons API, `"0.1.0"`.
+## Engine: command mode (`level.command_*`)
+
+These native functions manage one shared session: the observer camera, input and visual NPC selection. This is not an order registry or a separate session per addon. Check that the functions you need exist in your build; the Addons API version alone does not guarantee their presence.
+
+Below, `vector` is an engine vector, `game_object` is a Lua game object, and `id` is an integer passed to C++ as `u16` (0…65535). Pass valid object IDs; 65535 denotes a missing object. `void` means no return value. The engine supplies `lua_State*` arguments itself; do not pass them from Lua.
+
+### Preparation, camera and shutdown
+
+| Call → result | Contract |
+|---|---|
+| `level.command_prepare() → boolean` | Sets the preparation flag. Returns `false` if Evolution is prepared (`evolution_prepared()`). During preparation, the engine already anchors and hides the technical actor. |
+| `level.command_begin(faction: string) → boolean` | Starts the mode after preparation, with an actor and level present, precache complete and the loading screen closed. Returns `true` if the session is already running. The `faction` argument is currently unused: the call does not assign a faction. |
+| `level.command_end() → void` | Releases input capture, clears selection, window anchors and session state; restores the actor, HUD and cursor if the corresponding actor and level still exist. |
+| `level.command_active() → boolean` | The session is running and belongs to the current actor and level. |
+| `level.command_expanded() → boolean` | The mode is active and the panel is expanded. |
+| `level.command_set_expanded(value: boolean) → void` | Changes the expanded flag and immediately shows/hides the cursor. Call during an active session. |
+| `level.command_camera_position() → vector` | Camera position stored in command mode state. |
+| `level.command_camera_direction() → vector` | Camera direction derived from command mode angles. |
+| `level.command_set_camera(position: vector, direction: vector) → void` | Sets the camera position and angles. Rejects nonfinite components and directions that are too short; normalizes an accepted direction. |
+| `level.command_input_blocked() → boolean` | During an active session, input is blocked by a modal window, missing/lost input capture, pause or the loading screen. Returns `false` outside an active session. |
+
+The mode owner calls `prepare`, then checks the result of `begin` after loading. The owner calls `command_end()` when cancelling preparation, closing the mode or unloading. Disconnecting the associated level also ends the session. Do not run command mode and Evolution together: they use the same technical actor. Outside an active session, the camera values do not represent the normal game camera.
+
+### Input and coordinates
+
+| Call → result | Contract |
+|---|---|
+| `level.command_cursor() → table` | `{x: number, y: number, shift: boolean}`. Cursor coordinates are normalized to the screen; `shift` is the add-to-selection action state, not necessarily the physical Shift key. |
+| `level.command_poll() → table` | An array of events indexed from 1. Retrieves and clears the queue. When input is blocked or the session is inactive, ordinary events are discarded; a `cancel` event may still be returned. |
+| `level.command_project(point: vector) → table` | `{visible: boolean, x: number, y: number}`. Projects through the current camera into screen coordinates 0…1; outside the view volume or for an invalid point, returns `visible=false, x=-1, y=-1`. Tests projection, not wall occlusion. |
+| `level.command_pick(x: number, y: number) → table` | Casts a ray from the current camera up to 2000 game units and searches near the ray for a living entity, checking obstacles. Without an active session or with nonfinite coordinates, returns `{valid=false}`. Otherwise includes `valid: boolean` and `position: vector`; `object: game_object` is present only for a selected living entity. On a miss, `position` is the ray endpoint; when selecting an entity near the ray, this point need not be its position. |
+| `level.command_minimap_pick(x: number, y: number) → table` | On success, `{valid=true, position=vector}`; also `id: number` for a visible marker found, and `object: game_object` if the object is online. Otherwise `{valid=false}`. Requires an active expanded mode, an available minimap, unblocked input and a static surface hit. Only radar markers already shown can be selected. |
+
+For both `pick` functions, pass screen coordinates 0…1, not pixels or coordinates local to the minimap. The origin is the top left. For a 1024×768 UI, multiply projected coordinates by 1024 and 768 respectively.
+
+An ordinary `command_poll()` event is `{kind: string, key: number, x: number, y: number, shift: boolean}`. Possible `kind` values: `left`, `right`, `left_release`, `right_release`, `middle` (panel toggle), `pda`, `hotkey`, `wheel`. `key` is 1…10 for a numeric hotkey (10 means the 0 key), +1/−1 for the wheel, otherwise 0. With the panel collapsed, ordinary events use coordinates 0.5, 0.5. The queue holds up to 128 ordinary events; further events are not added until space is freed. Losing input produces a separate `{kind="cancel", x=..., y=...}` without `key` or `shift`: cancel any unfinished selection gesture. Only one owner should poll; another consumer will no longer see the retrieved events.
+
+### NPC selection and UI anchors
+
+| Call → result | Contract |
+|---|---|
+| `level.command_select_visuals(ids: table) → void` | Replaces visual selection: table values are IDs of living online entities other than the actor. Skips nonnumeric, fractional and nonfinite IDs, and values outside 1…65534. An empty table clears selection. Does nothing outside the active mode. Does not issue NPC orders. |
+| `level.command_pulse(position: vector) → void` | Shows a surface pulse at the destination. Requires an active mode and a finite vector; stores at most 8 pulses, replacing the oldest with a new one. |
+| `level.command_wake(id: number) → boolean` | Queues a living online stalker for replanning on the next game frame. Requires an active mode. `true` means queued, not that the destination has been reached; NPC identity is checked before execution. |
+| `level.command_npc_marker(id: number) → table` | For an active mode and a living online stalker: `visible: boolean`, `health: number` (0…1), `action: number` (AI action ID; 4294967295 if the planner is uninitialized), `path_failed: boolean`, `path_ready: boolean`, `sampled: boolean`. With a render sample, also `x, y, distance: number` and `position: vector`, a point above the head. Without a suitable NPC/mode, returns only `{visible=false}`. |
+| `level.command_npc_selection(id: number) → table` | Screen center of a living online stalker's rendered model: `{visible=true, x=number, y=number}`, otherwise `{visible=false}`. Uses a sample from the current or previous frame; does not cast an additional occlusion ray. |
+| `level.command_npc_portrait(id: number, profile_icon: string) → table` | In an active mode with id ≠ 65535, returns `{icon=string}`, otherwise an empty table. Checks the profile icon; for a missing/placeholder icon, searches for a portrait using the online or server object's model. The final fallback is `ui_inGame2_No_Data`. Pass an empty string if the profile icon is unknown. |
+| `level.command_anchor_npc(window: CUIWindow, id: number, dx: number, dy: number) → boolean` | Anchors a window with a parent to a living online stalker's head in an active mode. Offsets must be finite and use 1024×768 UI units. Captures the window's current visibility; changes its position and visibility during rendering. |
+| `level.command_anchor_remove(window: CUIWindow) → boolean` | Removes the anchor; `true` if it existed. Does not restore the window's original position/visibility. |
+
+Coordinates from `npc_marker` and `npc_selection` are normalized. Read marker `x/y` only when `sampled` and `visible` are true: head projection does not guarantee the absence of a wall. An anchored window uses the current frame's sample and a separate obstacle check; it is hidden without a suitable sample, with modal UI or behind command panels. Its parent must participate in game UI rendering. Remove the anchor with `command_anchor_remove` before deleting the window or its parent; `command_end` clears all anchors. Selection and anchors are shared across the session.
+
+## Engine: body control in Evolution (`level.evolution_*`)
+
+The native controller uses one shared session and the technical actor. Pass the body as a `game_object` (`CScriptGameObject*` in C++); `nil` means no object. `vector` is an engine vector, and `void` means no return value. These calls control an existing body; they do not create it.
+
+### Preparation and body transfer
+
+| Call → result | Contract |
+|---|---|
+| `level.evolution_supported() → boolean` | Always `true` in the current implementation. Check that the function itself exists first; its result does not indicate world or body readiness. |
+| `level.evolution_prepare() → boolean` | Sets preparation; returns `false` if a body identity is already assigned to the session. Does not check command mode activity. |
+| `level.evolution_prepared() → boolean` | The preparation flag; remains set while controlling a body. |
+| `level.evolution_ready() → boolean` | Only checks that precache has ended and the loading screen is inactive. Does not check for a living actor, level or suitable body. |
+| `level.evolution_can_place(object: game_object) → boolean` | Requires single-player, a current level, a living local `CCustomMonster` with a model, finite position and physics character. Checks for a static surface with a downward ray of length 2.25 starting 0.45 above the body. Prepares a poltergeist's physics body: this is not a query without side effects. |
+| `level.evolution_begin(object: game_object) → boolean` | Requires preparation, no assigned body, a living actor, `ready()` and `can_place(object)`. Hides/disables the technical actor and its collision, hides the HUD and selects the body. |
+| `level.evolution_transfer(object: game_object) → boolean` | Switches from an existing living body to another that passes `can_place`. Rejects the same body. Clears the previous body's abilities and resets ability state before selecting the new body. |
+| `level.evolution_body() → game_object or nil` | The current body if its identity and level match and it is not being destroyed. Does not check whether it is alive. |
+| `level.evolution_end() → void` | Releases the possessed stalker, clears abilities and the session; restores the technical actor and HUD if still available on the associated level. Resets level transition state. |
+| `level.evolution_level_changing() → boolean` | The controller is departing from or arriving at a level. This is a state query, not a transition command. |
+
+Owner sequence: `prepare()`, wait for the world and a suitable body, successful `begin(object)`, then `transfer(object)` or `end()`. Release your session with `evolution_end()` when cancelling preparation or unloading. Do not run it alongside command mode. An ordinary level disconnect ends a prepared session; the built-in level transition preserves the preparation flag and departure stage for continuation. Do not keep game body references across levels; query `evolution_body()` again.
+
+### Actions, abilities and feedback
+
+| Call → result | Contract |
+|---|---|
+| `level.evolution_busy(value: boolean) → void` | Sets action blocking, clears input and feeding. With `true`, also resets the current attack and active ability states. A setter, not a busy-state query. |
+| `level.evolution_feed(seconds: number) → void` | With an existing body, sets feeding state duration clamped to 0…30 seconds and cancels attack/dash. Does not itself select a corpse or grant rewards. Pass a finite number. |
+| `level.evolution_ability_cooldown() → number` | Integer milliseconds until the ability is ready; 0 means ready, −1 means no available body or no ability in its profile. |
+| `level.evolution_awaken(value: boolean) → void` | `true` with an existing body starts the awakening effect; `false` resets its timer. |
+| `level.evolution_owns_attack(object: game_object) → boolean` | Checks the attack source: the current body or a psy-dog phantom belonging to it; also the technical actor when the body is alive and a possessed stalker is available. Does not confirm damage dealt. |
+| `level.evolution_host_remaining() → number` | Integer milliseconds of stalker possession remaining; 0 if possession is absent or expired. |
+| `level.evolution_selected_host() → game_object or nil` | A stalker confirmed by current target selection: the body is alive, there is no blocking/dialog/already possessed stalker, selection has been held for at least 300 ms and the target still matches. Does not perform possession. |
+| `level.evolution_action() → string or nil` | Retrieves and clears the latest pending action. Values: `"catalog"`, `"map"`, `"feed"`, `"species_skill"`; `nil` when absent. Stores one value, not a queue. |
+| `level.evolution_take_hitmark() → table or nil` | Retrieves and clears a hit marker: `{kind="normal"}` or `{kind="kill"}`, with optional `point: vector`. `nil` when absent. |
+| `level.evolution_take_attack_sound() → boolean` | Retrieves the attack sound feedback flag and resets it to `false`. This call does not play the sound itself. |
+
+Use one consumer for `action`, `take_hitmark` and `take_attack_sound`: a repeated read does not return an already consumed result. They are not event bus subscriptions. Do not store a reference returned by `body`/`selected_host` as persistent addon data.
+
+## Engine: save dossier (`saved_game_dossier_info`)
+
+`saved_game_dossier_info(name: string) → table` is a global function without a `level` prefix. Reads save metadata without creating server entities or loading the game world. Suitable for the save selection menu. Check that the function exists before calling it.
+
+### File name and result
+
+Pass a nonempty name without an extension from `$game_saves$`, not a path: at most 255 bytes, without `/`, `\` or `:`. Looks for `name.scop` first, then, only if that file is missing, `name.sav`. A corrupt `.scop` does not trigger fallback to `.sav`.
+
+| Field | Type and condition |
+|---|---|
+| `valid` | `boolean`, always present. On failure, the result contains only `{valid=false}`. |
+| `level` | `string` when `valid=true`; internal level name. May be empty if the level could not be determined. |
+| `health` | `number` when `valid=true`; actor health read from the save, clamped to 0…1. |
+| `year, month, day, hour, minute` | Integer `number` values when `valid=true`; saved game time, not the file date. Month 1…12, day 1…31, hour 0…23, minute 0…59. |
+| `level_pack` | Optional `string`; location pack ID from metadata, only when nonempty. |
+| `actor_faction, actor_faction_name, sector, enemy_faction_name` | Optional `string` values from the corresponding `gw/game/<field>` keys in the saved `data_bus`. Returned as stored, without translation; may be empty or absent. |
+
+### Reading limits
+
+Returns `valid=false` for an invalid name, missing/unreadable file, unsuitable header, decompression failure or failure of the metadata structure checks. The decompressed stream must be between 1 byte and 256 MiB. The actor's internal packet must use a version supported by this reader (at least 83), ID 0 and a section of class `S_ACTOR`/`O_ACTOR` in the current configs.
+
+The level name comes from metadata. If missing, the function tries the current simulation's graph or spawn/graph data; this fallback is available only if the save has no pack ID or it matches the active pack. Thus `valid=true` allows an empty `level` and missing additional fields, including for an older save without `data_bus`.
+
+`valid` confirms only the checks performed while reading the dossier. The function does not check compatibility of the entire addon/slot set and does not guarantee that all entities will load successfully. It reads and decompresses the file synchronously: refresh the dossier when selecting a save, not every frame.
+
+```lua
+local info = saved_game_dossier_info and saved_game_dossier_info("quicksave")
+if info and info.valid then
+  local health_percent = math.floor(info.health * 100)
+  local level_name = info.level -- may be empty
+  local faction = info.actor_faction -- may be nil
+end
+```
+
 ## Smart terrains created at runtime
 
 Extension points in the base game for an addon that places its own smart terrain in a running game (`alife():create` of a section of class `SMRTTRRN`), with no location pack and no engine changes. They were built for the "Base Building" addon, but they are general. These are not `addons.*`. They are functions of base game modules (`smart_terrain`, `gulag_general`, `simulation_objects`, `surge_manager`, `utils`, `pda_pda_flagger`) and one engine function (`level.game_vertex_id`). Until an addon registers something, the standard smart terrains work as before.

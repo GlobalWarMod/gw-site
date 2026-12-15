@@ -54,6 +54,10 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 
 Only what an addon author sees.
 
+### 2026-12-15 — native Lua API for modes and save dossiers
+
+- Added: documentation for the existing `level.command_*` camera, input and NPC selection functions, `level.evolution_*` body control and feedback functions, and `saved_game_dossier_info` save metadata reader. Covers types, limits, lifecycle and consuming pending events: [command mode](../lua_api/#engine-command-mode-levelcommand_), [Evolution](../lua_api/#engine-body-control-in-evolution-levelevolution_), [dossier](../lua_api/#engine-save-dossier-saved_game_dossier_info).
+
 
 ### 2026-12-15 — kit: a check box as a row button (`style = "row"`), the check boxes of the options are buttons
 
