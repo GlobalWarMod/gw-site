@@ -75,6 +75,7 @@ importedUpdated: 2026-11-27
 | `addons.layout_point(id, name[, level])`, `addons.layout_points(id[, level[, tag]])`, `addons.layout_area(...)`, `addons.layout_areas(...)` | точка/зона или список | там же |
 | `addons.layout_route(id, name[, level])`, `addons.layout_routes(id[, level])` | `id маршрута, props` или `nil, причина` / список имён | там же |
 | `addons.layout_patrol(id, name)`, `addons.layout_patrols(id[, level])` | имя пути или `nil` / список имён | там же |
+| `addons.layout_smarts(id[, level])`, `addons.layout_smart(id, name[, level])`, `addons.layout_smart_object(id, name[, level])` | записи смартов / запись / объект или `nil` | там же |
 | `addons.layout_decor(id[, level])`, `addons.layout_decor_object(id, key)`, `addons.layout_decor_enable(id, on)` | записи / объект или `nil` / `bool` | там же |
 | `addons.layout_bound(...)`, `addons.layout_bounds(...)`, `addons.layout_inside(...)`, `addons.layout_bounds_at(...)`, `addons.layout_bound_objects(...)` | контур / список / `bool` / список | «[Контуры](#контуры-bound)» в разделе «Раскладка уровня». События `layout_bound_on_enter` / `layout_bound_on_leave` — там же |
 | `addons.layout_in_area(...)`, `addons.layout_area_objects(...)`, `addons.layout_point_use(...)`, `addons.layout_point_prop(...)`, `addons.layout_point_prop_object(...)` | `bool` / список / объект | «[Зоны](#зоны-вход-и-выход)» и «[Используемые точки](#используемые-точки-use-и-объект-на-точке-prop)» в разделе «Раскладка уровня». События `layout_area_on_enter` / `layout_area_on_leave`, `layout_point_on_focus`, `layout_point_on_use` — там же |
@@ -1152,7 +1153,7 @@ end
 
 ## Раскладка уровня (`addons.layout_*`)
 
-Раскладка — один ltx-файл с именованными **точками**, **зонами**, **маршрутами**, **патрульными путями** и **декором** одного или нескольких уровней. Её делает аддон-редактор `gwd_level_editor` (или вы руками), режим подключает правилом `rules.layout`, а код режима спрашивает: «где точка `spawn_1`?», «какие зоны с тегом `safe`?», «каким маршрутом пустить волну?». Код — `gamedata\scripts\gw_level_layout.script`, фасад — `addons.layout_*` (`addons.script`), настройки — `gamedata\configs\misc\gw_level_layout.ltx`. Пошагово — "[Как сделать: раскладка уровня](../howto/level_layout/)".
+Раскладка — один ltx-файл с именованными **точками**, **зонами**, **маршрутами**, **патрульными путями**, **смартами** и **декором** одного или нескольких уровней. Её делает аддон-редактор `gwd_level_editor` (или вы руками), режим подключает правилом `rules.layout`, а код режима спрашивает: «где точка `spawn_1`?», «какие зоны с тегом `safe`?», «каким маршрутом пустить волну?», «какой смарт `camp` создала раскладка?». Код — `gamedata\scripts\gw_level_layout.script` и `gw_layout_smarts.script`, фасад — `addons.layout_*` (`addons.script`), настройки — `gamedata\configs\misc\gw_level_layout.ltx`. Пошагово — "[Как сделать: раскладка уровня](../howto/level_layout/)".
 
 Ошибки не бросаются: неверный вызов пишет предупреждение `[layout] ...` в лог и возвращает `nil` или `false`.
 
@@ -1162,13 +1163,17 @@ end
 
 | Секция | Что в ней |
 |---|---|
-| `[layout]` | `format = 1` (файл новее версии игры не грузится: причина `"format"`), `id` — обязательный, из латиницы, цифр и `_` (нет — `"no_id"`), `levels` — список уровней через запятую, `title` — название, `requires` — id аддонов раскладки: те, чьи секции и модели использует декор (редактор `gwd_level_editor` пишет их сам), и вписанные вручную. Аддон из `requires` не работает (`addon_lua.addons()`: `state` не `"active"`; на движке без списка — не загружена его Lua-часть) — в лог идёт предупреждение `<id>: needs the addons X, Y - their decor sections may sleep`, записи декора могут «спать», и один раз за Lua-состояние игроку приходит уведомление `addons.notify("default", ...)` (строки `st_gw_layout_missing_title` / `st_gw_layout_missing_text`). `requires_auto` — какие из `requires` редактор нашёл по декору; база его не читает |
-| `[level@<уровень>]` | `points`, `areas`, `decor` — имена секций с записями (по умолчанию `point@<уровень>`, `area@<уровень>`, `decor@<уровень>`); `routes`, `patrols`, `bounds` — списки имён через запятую |
+| `[layout]` | `format = 2` (старый `format = 1` тоже читается; файл новее версии игры не грузится: причина `"format"`), `id` — обязательный, из латиницы, цифр и `_` (нет — `"no_id"`), `levels` — список уровней через запятую, `title` — название, `requires` — id аддонов раскладки: те, чьи секции и модели использует декор (редактор `gwd_level_editor` пишет их сам), и вписанные вручную. Аддон из `requires` не работает (`addon_lua.addons()`: `state` не `"active"`; на движке без списка — не загружена его Lua-часть) — в лог идёт предупреждение `<id>: needs the addons X, Y - their decor sections may sleep`, записи декора могут «спать», и один раз за Lua-состояние игроку приходит уведомление `addons.notify("default", ...)` (строки `st_gw_layout_missing_title` / `st_gw_layout_missing_text`). `requires_auto` — какие из `requires` редактор нашёл по декору; база его не читает |
+| `[level@<уровень>]` | `points`, `areas`, `decor` — имена секций с записями (по умолчанию `point@<уровень>`, `area@<уровень>`, `decor@<уровень>`); `routes`, `patrols`, `bounds`, `smarts` — списки имён через запятую |
 | `[point@<уровень>]` | `<имя> = x, y, z[, h] [\| тег, тег, опции]` — точка; `h` — направление (по умолчанию `0`), теги — для выборки `layout_points(id, level, tag)`. Опции: `use = <строка локализации> \| 1`, `use_radius = <м>`, `prop = <секция \| модель>`; прочие `ключ = значение` — в `opts` точки (см. «[Используемые точки](#используемые-точки-use-и-объект-на-точке-prop)») |
 | `[area@<уровень>]` | `<имя> = x, y, z, радиус [\| тег, тег]` — зона-круг; следится событиями `layout_area_on_enter` / `layout_area_on_leave` (см. «[Зоны: вход и выход](#зоны-вход-и-выход)») |
 | `[route@<уровень>@<имя>]` | `pNNN = x, y, z` — ровно формат маршрутов `addons.route_load` (см. «Маршруты») |
 | `[route@<уровень>@<имя>.props]` | любые ключи (например `target = <смарт>`); `addons.layout_route` вернёт их вторым значением, значения — строки |
 | `[patrol@<уровень>@<имя>]` | патрульный путь движка, формат — в «[Патрульные пути из ltx](#патрульные-пути-из-ltx-levelpatrol_paths_load-patrol_path_remove-patrol_path_is_runtime)». Движок читает его при загрузке спавна, если файл записан в `[gw_patrol_files]` (ниже) |
+| `[smart@<уровень>@<имя>]` | постоянный смарт раскладки: `position = x, y, z`, `level_vertex_id`, `game_vertex_id`, `type`, `title`, `owner`, `radius`, `max_population`, `jobs`, `services`. Подробнее — «[Смарты раскладки](#смарты-раскладки-smart)» |
+| `[job@<уровень>@<смарт>@<имя>]` | запись работы смарта: `kind`, `path`, `look`, `cover`, `point`, `logic`, `section`, `role`, `priority`. Поддерживаются 20 штатных типов работ и внешняя логика `custom` |
+| `[job@<уровень>@<смарт>@<имя>.params]` | произвольные строковые параметры работы (`ключ = значение`) |
+| `[service@<уровень>@<смарт>@<роль>]` | запись сервиса смарта: `section`, `faction`, `trade`, `job`. Службы учитывают текущего владельца и состав гарнизона |
 | `[decor@<уровень>]` | `dNNNN = <секция>, x, y, z, h, p, b [\| visual = <модель>, lift = <метры>]` — запись декора (ниже) |
 | `[bound@<уровень>@<имя>]` | контур: `pNNN = x, y, z` (3 и больше вершин), `bottom`, `top`, `tags`; подробнее — «[Контуры](#контуры-bound)» |
 
@@ -1177,7 +1182,7 @@ end
 ```ini
 ; plugins\my_mode\layout.ltx - раскладка режима my_mode
 [layout]
-format = 1                       ; версия формата файла; сейчас 1
+format = 2                       ; версия формата файла; format = 1 тоже читается
 id     = my_mode                 ; id раскладки: по нему зовутся все addons.layout_*
 title  = My mode                 ; название (необязательно)
 levels = l01_escape              ; какие уровни описаны в файле
@@ -1188,6 +1193,7 @@ requires =                       ; id аддонов раскладки чере
 [level@l01_escape]
 routes  = wave_red               ; имена маршрутов этого уровня
 patrols = my_mode_guard          ; имена патрульных путей этого уровня
+smarts  = camp                   ; имена смартов этого уровня
 ; points, areas, decor не заданы: берутся секции point@l01_escape, area@l01_escape, decor@l01_escape
 
 [point@l01_escape]
@@ -1209,6 +1215,29 @@ p0:name = wp00                   ; имя точки для логики НПС
 p0:position = -216.4, -19.9, -164.1
 p1:name = wp01
 p1:position = -210.0, -19.9, -160.0
+
+[smart@l01_escape@camp]
+position = -202.0, -19.9, -159.0 ; x, y, z
+level_vertex_id = 123456          ; вершина AI-сетки
+game_vertex_id = 789              ; вершина игрового графа
+type = camp                       ; resource/base/camp/point/lair/territory
+title = st_my_mode_camp           ; id локализации или авторское имя
+owner = stalker                   ; пусто - без владельца
+radius = 30
+max_population = 10
+jobs = guard_1
+services = trader
+
+[job@l01_escape@camp@guard_1]
+kind = guard
+path = my_mode_guard
+role = guard
+priority = 25
+
+[service@l01_escape@camp@trader]
+section = my_mode_trader_squad
+faction = stalker                 ; пусто - owner смарта
+job = guard_1
 
 [decor@l01_escape]
 ; секция, x, y, z, курс, наклон, крен (радианы) | модель, подъём над полом в метрах
@@ -1248,6 +1277,23 @@ local function show()
   end
 end
 ```
+
+### Установка раскладки для смартов: `![gw_level_layouts]`
+
+Смарты раскладки должны быть известны симуляции до заселения стартовых позиций. Для этого файл раскладки записывают в секцию `[gw_level_layouts]` DLTX-патчем в своём `configs\mod_system_<id>.ltx`. Каждый ключ — список файлов от `$game_config$` через запятую:
+
+```ini
+; gamedata\configs\mod_system_my_mode.ltx (патч DLTX)
+![gw_level_layouts]
+; ключ - любой, по соглашению id режима; значение - файл раскладки (список через запятую)
+my_mode = plugins\my_mode\layout.ltx
+```
+
+- База читает эти файлы перед `fill_start_position`, создаёт смарты только для уровней с валидными `level_vertex_id` и `game_vertex_id` и даёт им постоянные имена `gwls_<layout>_<level>_<smart>`.
+- Тот же файл можно оставить в `rules.layout`: дубликат пропускается, а режим продолжит получать точки, зоны, маршруты и декор обычным путём.
+- Редактор фракций читает `[gw_level_layouts]` и активное правило `layout`, показывает такие смарты на карте как внешние точки (`CUIFactionEditorMapWnd:ClearExternalSmarts()` / `AddExternalSmart(name, level, position, type, owner, title)`) и не смешивает их с кэшем `all.spawn`.
+- Изменения типа и владельца, сделанные владельцем проекта в редакторе фракций, имеют приоритет над файлом раскладки: тип и `max_population` берутся из `misc\simulation_objects_props_custom.ltx`, владелец — из `misc\simulations\default_custom.ltx` по постоянному имени смарта.
+- Сохранение хранит id созданных смартов и паспорта раскладок. После загрузки база не заселяет их повторно и не «воскрешает» смарт, который уже был отпущен.
 
 ### Патрульные пути раскладки: `![gw_patrol_files]`
 
@@ -1298,8 +1344,8 @@ my_mode = plugins\my_mode\layout.ltx
 
 | Функция | Что делает и что возвращает |
 |---|---|
-| `addons.layout_load(file[, opts])` | загружает раскладку из файла (путь от `$game_config$`). Возвращает `id` или `nil, причина`: `"no_file"`, `"no_id"`, `"format"`, `"exists"` (раскладка с таким `id` уже загружена из другого файла; тот же файл повторно просто вернёт `id`). `opts`: `decor = false` — без декора; `on_decor = function(obj, {layout, key, sec, level})` — зовётся, когда экземпляр декора вышел в онлайн; `replace = true` — заменить загруженную с тем же `id` (она сохраняет своё место в порядке загрузки: от него зависят приоритет фокуса точек и порядок `layout_bounds_at`); `owner` — владелец, приоритетнее всего остального. Без `owner` владелец — вызывающий аддон, и вне `on_load` тоже; `addon_reload` и выключение аддона снимают его раскладки. Таблицу `opts` база не меняет (работает с копией) |
-| `addons.layout_load_text(text, name[, opts])` | то же из ltx-текста (черновик редактора); `name` — только для лога. Причины: ещё `"no_text"`. `opts.patrols = true` — сразу отдать пути движку (`level.patrol_paths_load`) после того, как раскладка принята; `opts.id` — загрузить под этим id вместо `[layout] id` (так редактор показывает черновик рядом с раскладкой режима). Повторная загрузка под тем же `id`: тот же `name` и тот же текст — ничего не делает (вернёт `id`, пути движку не перезаписываются); другой текст или другой `name` без `replace = true` — `nil, "exists"`; с `replace = true` раскладка заменяется на месте. Текст проверяется до разбора (`utils.ltx_text_precheck`): ошибка структуры — заголовок секции без `]`, секция дважды, родитель не объявлен выше, `#include` — даёт `nil, "format"` и предупреждение `text:<name> is refused - line N: ...` с номером строки |
+| `addons.layout_load(file[, opts])` | загружает раскладку из файла (путь от `$game_config$`). Возвращает `id` или `nil, причина`: `"no_file"`, `"no_id"`, `"format"`, `"exists"` (раскладка с таким `id` уже загружена из другого файла; тот же файл повторно просто вернёт `id`). `opts`: `decor = false` — без декора; `smarts = false` — не создавать смарты раскладки; `on_decor = function(obj, {layout, key, sec, level})` — зовётся, когда экземпляр декора вышел в онлайн; `replace = true` — заменить загруженную с тем же `id` (она сохраняет своё место в порядке загрузки: от него зависят приоритет фокуса точек и порядок `layout_bounds_at`); `owner` — владелец, приоритетнее всего остального. Без `owner` владелец — вызывающий аддон, и вне `on_load` тоже; `addon_reload` и выключение аддона снимают его раскладки. Таблицу `opts` база не меняет (работает с копией) |
+| `addons.layout_load_text(text, name[, opts])` | то же из ltx-текста (черновик редактора); `name` — только для лога. Причины: ещё `"no_text"`. `opts.patrols = true` — сразу отдать пути движку (`level.patrol_paths_load`) после того, как раскладка принята; `opts.smarts = false` — не создавать смарты; `opts.id` — загрузить под этим id вместо `[layout] id` (так редактор показывает черновик рядом с раскладкой режима). Черновик с `opts.id` смарты не создаёт, даже если `smarts` не задан. Повторная загрузка под тем же `id`: тот же `name` и тот же текст — ничего не делает (вернёт `id`, пути движку не перезаписываются); другой текст или другой `name` без `replace = true` — `nil, "exists"`; с `replace = true` раскладка заменяется на месте. Текст проверяется до разбора (`utils.ltx_text_precheck`): ошибка структуры — заголовок секции без `]`, секция дважды, родитель не объявлен выше, `#include` — даёт `nil, "format"` и предупреждение `text:<name> is refused - line N: ...` с номером строки |
 | `addons.layout_unload(id)` | выгрузить; `true` или `false`, если такой нет. Снимает маршруты, определённые из текстовой раскладки, экземпляры декора и рантайм-пути, которые эта раскладка реально отдала движку через `opts.patrols` (только если путь всё ещё рантайм и его не добавила другая загруженная раскладка) |
 | `addons.layouts()` | список `{id, source, file, owner, levels, decor, title}` загруженных раскладок в порядке загрузки |
 | `addons.layout_levels(id)` | список уровней раскладки |
@@ -1310,6 +1356,9 @@ my_mode = plugins\my_mode\layout.ltx
 | `addons.layout_routes(id[, level_name])` | имена маршрутов |
 | `addons.layout_patrol(id, name)` | имя патрульного пути (как его знает движок), если он есть в раскладке **и** его знает движок; иначе `nil`. `name` — как в `patrols =` или имя движка |
 | `addons.layout_patrols(id[, level_name])` | имена патрулей из раскладки так, как их знает движок (без проверки движком): имя секции в нижнем регистре или ключ `name` |
+| `addons.layout_smarts(id[, level_name])` | копии записей смартов раскладки. Поля: `key` (имя из файла), `name` (постоянное имя ALife `gwls_<layout>_<level>_<key>`), `layout`, `level`, `x`, `y`, `z`, `lvid`, `gvid`, `type`, `title`, `owner`, `radius`, `max_population`, `jobs`, `services`, а после создания — `id`. Таблицу можно читать, но её правка не меняет смарт |
+| `addons.layout_smart(id, name[, level_name])` | запись одного смарта по имени из файла (`[smart@...@<name>]`) или `nil` |
+| `addons.layout_smart_object(id, name[, level_name])` | серверный объект смарта, если он уже создан и принадлежит этой записи; иначе `nil` |
 | `addons.layout_decor(id[, level_name])` | копии записей декора `{key, sec, x, y, z, h, p, b, visual, lift, opts, id, sleep}`; `id` — id экземпляра, пока он создан, `sleep` — причина сна |
 | `addons.layout_decor_object(id, key)` | игровой объект записи `key` загруженного уровня, пока экземпляр в онлайне; иначе `nil` |
 | `addons.layout_decor_enable(id, on)` | включить или выключить показ декора раскладки; `false`, если раскладки нет |
@@ -1322,6 +1371,65 @@ my_mode = plugins\my_mode\layout.ltx
 | `addons.layout_point_prop(id, name, what \| false \| nil[, {level, h, lift}])`, `addons.layout_point_prop_object(id, name)` | `bool` / объект или `nil`: поставить или заменить (`what`), убрать (`false`) объект на точке во время игры или вернуть как в файле (`nil`) |
 
 Раскладка живёт до конца Lua-состояния (загрузка сохранения, новая игра): режим с `rules.layout` получает её заново на каждом уровне, раскладку, загруженную вручную, загрузите снова в `on_game_start`/`actor_on_first_update` и снимите в `on_unload` (`addons.layout_unload`). `addon_reload <id>` и выключение аддона снимают его раскладки сами (по владельцу и по окружению `on_decor`).
+
+### Смарты раскладки (`smart`)
+
+Смарт раскладки — обычный ALife smart terrain класса `SMRTTRRN`, созданный базой из файла раскладки. Он нужен, когда режиму или аддону нужен постоянный лагерь, база, точка ресурса или логово без правки `all.spawn`. База создаёт его через `alife():create_smart("gw_layout_smart", vector, lvid, gvid, name)`, где `name` уже постоянный: `gwls_<layout>_<level>_<имя>`. Этот экспорт движка только добавляет создание смарта с заданным именем; существующие перегрузки `alife():create` и Plugin API ABI не менялись.
+
+Имя смарта в файле (`[smart@l01_escape@camp]`) должно быть уникальным внутри уровня и состоять из строчной латиницы, цифр и `_`. Позиция, `level_vertex_id` и `game_vertex_id` обязательны: если вершины невалидны, не относятся к уровню смарта или на загруженном уровне не совпадают с позицией, запись пропускается с предупреждением `[layout smarts] ... invalid AI/game vertex or another location pack; skipped`.
+
+Если два сочетания имён дают одно и то же постоянное имя, загрузка второй раскладки возвращает `nil, "smart_collision"`. Пока хотя бы один аддон из `requires` недоступен, смарты этой раскладки пропускаются и в «Базах», и в симуляции.
+
+Поля `[smart@...]`:
+
+| Ключ | Смысл |
+|---|---|
+| `position` | `x, y, z`, точка смарта |
+| `level_vertex_id`, `game_vertex_id` | вершины AI-сетки и игрового графа. `game_vertex_id` задаёт уровень и расстояния симуляции |
+| `type` | `resource`, `base`, `camp`, `point`, `lair` или `territory`; по умолчанию `territory` |
+| `title` | id локализации или авторское имя. Для карты и названия смарта база переводит строку через `game.translate_string`; пусто — имя из файла |
+| `owner` | группировка-владелец; пусто — без владельца. Значение `"none"` и `"monster"` не ставит владельца |
+| `radius` | радиус прибытия отряда, м; неверное или неположительное значение заменяется на `30` |
+| `max_population` | лимит населения смарта, целое число от `0` до `65534`. Для некорректного значения игра использует `10` |
+| `jobs` | список имён секций `[job@<уровень>@<смарт>@<имя>]` |
+| `services` | список ролей секций `[service@<уровень>@<смарт>@<роль>]` |
+
+Работа ссылается на путь через `path` и при необходимости на путь взгляда через `look`. Оставьте `priority` пустым для автоматического приоритета. Значение `0` явно задаёт нулевой приоритет. Секция `[job@<уровень>@<смарт>@<имя>.params]` задаёт дополнительные параметры схемы. Нормальные условия работы сохраняются, например сон доступен ночью. Укажите один из следующих `kind`.
+
+| Работа | Что требуется |
+| --- | --- |
+| `generic_point`, `campfire_point`, `mob_home` | Центр смарта |
+| `walker`, `patrol`, `surge`, `collector`, `sleep` | Патрульный путь. Для `sleep` допустимы одна или две точки |
+| `guard`, `follower` | Для каждой работы `follower` укажите тот же путь, что и у одной работы `guard`. Два поста `guard` на этом пути делают выбор неоднозначным. |
+| `camper`, `sniper` | Путь. Путь взгляда должен отличаться от основного |
+| `animpoint`, `animpoint_surge` | Имя существующего smart cover в `cover` |
+| `beh`, `beh_surge`, `beh_trader` | Имя точки раскладки в `point`. Работа `beh_trader` отвечает за продажу вещей НПС |
+| `heli_move`, `heli_hide`, `heli_move_point` | Патрульный путь |
+| `custom` | Файл `logic` и секция `section` с `active`. По умолчанию имена путей абсолютные. Поддержаны `prefix_name`, `prior`, `suitable`, `monster_job`, `heli_job`. Идентификатор работы определяется по схеме, его можно задать зарегистрированным `job_type_id` в параметрах |
+
+Службы создают отряды. В `services` перечислите роли `mechanic`, `trader`, `barmen`, `medik`, `explorer` или `unik`, каждую не больше одного раза. Секция `[service@<уровень>@<смарт>@<роль>]` может задать явную секцию отряда `section` класса `ON_OFF_S`. Отряд должен содержать `npc` или `npc_random`. Если поле `section` пустое, игра ищет `<фракция>_sim_squad_<роль>`. Для спавна игра сначала проверяет `faction` службы, затем фракцию явно указанного отряда и наконец владельца смарта. Если фракция неизвестна, служба ждёт заселения. Поле `job` закрепляет работу за ролью. Закрепляйте работу только за одной службой. Если у работы заполнено поле `role`, оно должно совпадать с ролью службы.
+
+Лидера фракции назначайте во вкладке «Базы». Секции `*_sim_squad_leader` недоступны для служб, включая `unik`. Смарт раскладки можно заселить отрядами, но его нельзя выбрать как место старта игрока. Движок размещает игрока по точкам `all.spawn` до создания смартов раскладки.
+
+Поле `trade` задаёт путь от `configs` к файлу с секцией `[trader]`. Пустое поле или недоступный профиль оставляет штатную торговлю. Раскладка учитывает живые и упакованные отряды и при выгрузке удаляет только созданные ею службы.
+
+Карта «Базы» получает дополнительные точки через `CUIFactionEditorMapWnd:AddExternalSmart(name, level, position, type, owner, title)` и возвращает идентификатор точки или `MAX_U32_TYPE_SIZE` при отказе. Метод `ClearExternalSmarts()` очищает их в текущем окне. В меню доступны установленные файлы и статическое правило режима `layout`. Функции режима в меню не вызываются.
+
+```lua
+local smart = addons.layout_smart("my_mode", "camp")
+if smart then
+  utils.debug("[my_addon] %s type=%s owner=%s", smart.name, smart.type, smart.owner)
+end
+
+local se = addons.layout_smart_object("my_mode", "camp")
+if se then
+  utils.debug("[my_addon] smart object id=%s", tostring(se.id))
+end
+```
+
+Props симуляции для смарта раскладки даёт runtime provider `core.layout_smarts`: он берёт числовые ключи из `misc\simulation_objects_props.ltx` секции `default_<type>`, выставляет флаги типов (`base`, `camp`, `lair` и т. д.) и `max_population`, а затем применяет `misc\simulation_objects_props_custom.ltx` по постоянному имени смарта. Числовой снимок итоговых props публикуется в `data_bus` под ключом `simulation/props/<имя смарта>` как массив `{"key1", value1, "key2", value2, ...}`. Это же читает нативный код вроде `gw_eoc`; Plugin API ABI для этого не менялся.
+
+Черновики и предпросмотр: `addons.layout_load_text(text, name, {id = "<draft>"})` не создаёт постоянные смарты. Для проверки файла без смартов передайте `opts.smarts = false` в `addons.layout_load` или `addons.layout_load_text`. Смарты удаляются только для своей раскладки, безопасным тиковым снятием через `smart_terrain.release_runtime_smart`, а не из колбэка регистрации.
 
 ### Контуры (`bound`)
 

@@ -6,7 +6,7 @@ sidebar:
   order: 99
 ---
 
-Short answers for the author of a mode addon who needs to place start points, areas, wave routes, NPC patrols, and decor on a level, without hardcoding coordinates in Lua. All of this lives in one ltx file, the **layout**. The `gwd_level_editor` editor addon draws it right in the game, and the mode connects it with the `rules.layout` rule. For the full reference, see "[Level layout](../../lua_api/#level-layout-addonslayout_)" in `lua_api.md`.
+Short answers for the author of a mode addon who needs to place start points, areas, wave routes, NPC patrols, smart terrains, and decor on a level, without hardcoding coordinates in Lua. All of this lives in one ltx file, the **layout**. The `gwd_level_editor` editor addon draws it right in the game, and the mode connects it with the `rules.layout` rule. For the full reference, see "[Level layout](../../lua_api/#level-layout-addonslayout_)" in `lua_api.md`.
 
 ## What is a layout and when do you need it?
 
@@ -16,6 +16,7 @@ Short answers for the author of a mode addon who needs to place start points, ar
 | areas (`area@<level>`) | circles with a radius: a safe area, an event area (`layout_area_on_enter` / `layout_area_on_leave`) |
 | routes (`route@<level>@<name>`) | wave squads follow them (`addons.route_follow`) |
 | patrol paths (`patrol@<level>@<name>`) | paths an NPC walks in logic (`path_walk`) |
+| smart terrains (`smart@<level>@<name>`) | persistent smart terrains from the layout: camps, bases, resources, lairs without editing `all.spawn` |
 | decor (`decor@<level>`) | placed items: barricades, tables, crates |
 | bounds (`bound@<level>@<name>`) | a closed area with a bottom and a top limit: the base game reports who entered and left (the `layout_bound_on_enter` / `layout_bound_on_leave` events) |
 
@@ -26,7 +27,7 @@ You need a layout when a mode has more than a couple of coordinates, or when it 
 The editor is a developer tool (the `addons_gwd/gwd_level_editor` folder; the description is in its `README.md`). It is a mode right in the game, built like the placement mode of Base building: the engine panel is on the right, and the cursor goes to the panel with **Alt**. The panel is the base game service `addons.mode_panel()` ("[Mode panel](../../lua_api/#mode-panel-addonsmode_panel)"). Enable the addon and go to the level you need.
 
 1. Turn on the mode with **Num 5** ("Editor mode", the "Level layout editor" group in "Options → Controls"). The weapon is put away, the panel appears on the right, and a cursor marker is drawn where the crosshair was. To exit, use the same key, RMB (not during a move), Esc, death, any other window, a vehicle, or a level change.
-2. Pick a tool (**Tab** for the next one, or `<` / `>` on the panel): Point, Area, Route, Patrol, Decor, Select. Place an object with **LMB** (under the crosshair) or **V** (under your feet).
+2. Pick a tool (**Tab** for the next one, or `<` / `>` on the panel): Point, Area, Route, Patrol, Smart Terrain, Contour, Decor, Select. Place an object with **LMB** (under the crosshair) or **V** (under your feet).
 3. Edit what you placed: **F** selects the object under the crosshair, **R** moves it with the crosshair (LMB puts it down, RMB cancels), **Q / E** rotate, **PageUp / PageDown** move it higher / lower (for an area, the radius), the **mouse wheel** changes the area radius before placement (its circle is visible at the crosshair), **Del** deletes, **U / Y** undo / redo (up to 50 steps), **Z / X** pick the previous / next catalog model (for the Decor tool), or otherwise the previous / next level object.
    A route and a patrol are built from points. Each LMB places a point after the marked point of the path being built: usually the last one, or an insertion if a point in the middle is marked. The path being built and the marked point are shown in the tool line (`Route: route_1 (3/5)`), and a line of the future leg is drawn from the marked point to the crosshair. Selecting other objects does not reset the path. To switch the path, select another one (F or a click in the list). To start a new one, press **N** or the "New path" button. **Z / X** move the mark along the points of the path. The list of points with leg lengths is on the "Props" tab. There, a click marks a point, and `X` deletes it, and its neighbors join.
 4. **Alt** (hold) puts the cursor on the panel: the camera stands still, LMB presses buttons, and the game is not paused. The panel tabs are "Objects" (everything on the level, with search), "Props" (name, tags, heading, radius, model, and so on of the selected object; Enter or a click outside the field applies them), "Catalog" (decor models with search and pictures), "Check", and "File".
@@ -55,14 +56,14 @@ Copy `<id>.ltx` by hand into your mode addon, for example to `gamedata\configs\p
 
 ## How do you connect a layout in a mode addon?
 
-You need three things: the layout file, the `rules.layout` rule, and (if the layout has patrols) a DLTX patch.
+Persistent smart terrains only need a layout file and a DLTX patch with `[gw_level_layouts]`. For patrols, add `[gw_patrol_files]`. To activate a layout only in a specific mode, use its `rules.layout` rule without registering the smart terrains globally.
 
 ```
 my_mode\                               ; addon folder
   gamedata\
     configs\
       plugins\my_mode\layout.ltx       ; editor export
-      mod_system_my_mode.ltx           ; DLTX patch: the file with patrols
+      mod_system_my_mode.ltx           ; DLTX patch: the file with smart terrains and patrols
     scripts\
       my_mode.script                   ; addon Lua
 ```
@@ -83,13 +84,24 @@ function on_load(ctx)
 end
 ```
 
-`rules.layout` can also take a list of files `{"a.ltx", "b.ltx"}`. This rule is responsible for points, areas, routes, and decor.
+`rules.layout` can also take a list of files `{"a.ltx", "b.ltx"}`. This rule is responsible for points, areas, routes, and decor. Smart terrains are also read from the active layout, but for stable installation and for showing them in the Faction Editor, add the file to `[gw_level_layouts]`.
 
-**2. A DLTX patch for patrols.** The engine reads patrol paths when it loads the spawn, before NPCs go online. So a file with `[patrol@...]` is also written into `[gw_patrol_files]`:
+**2. A DLTX patch for smart terrains.** Layout smart terrains must be known to the simulation before start positions are populated and to the Faction Editor already in the menu. So a file with `[smart@...]` is written into `[gw_level_layouts]`:
 
 ```ini
 ; gamedata\configs\mod_system_my_mode.ltx
 ; "!" before a section is a DLTX patch: a key is added to the base game section, the base game file does not change
+![gw_level_layouts]
+; the key is any name (by convention, the mode id), the value is the layout file from $game_config$
+my_mode = plugins\my_mode\layout.ltx
+```
+
+The smart terrain gets a stable name `gwls_<layout>_<level>_<name>`, for example `gwls_my_mode_l01_escape_camp`. Type and owner from the Faction Editor take priority over the layout file: the base game reads them from `simulation_objects_props_custom.ltx` and `simulations\default_custom.ltx` by this name.
+
+**3. A DLTX patch for patrols.** The engine reads patrol paths when it loads the spawn, before NPCs go online. So a file with `[patrol@...]` is also written into `[gw_patrol_files]`:
+
+```ini
+; gamedata\configs\mod_system_my_mode.ltx
 ![gw_patrol_files]
 ; the key is any name (by convention, the mode id), the value is the layout file from $game_config$
 my_mode = plugins\my_mode\layout.ltx
@@ -99,7 +111,7 @@ In the log after the game loads: `* [GW] patrol paths: 1 path(s) of [plugins\my_
 
 This file is read always while the addon is enabled, not only in the game of the mode. So give paths unique names with the addon prefix.
 
-**3. By hand from any addon.** Instead of the rule (or in addition to it):
+**4. By hand from any addon.** Instead of the rule (or in addition to it):
 
 ```lua
 -- Load the layout yourself. Returns the layout id ("my_mode") or nil, the reason.
@@ -110,6 +122,8 @@ utils.debug("[my_addon] layout: %s %s", tostring(id), tostring(why))   -- "my_mo
 ```
 
 Your addon becomes the owner of such a layout, both in `on_load` and later (`on_game_start`, `actor_on_first_update`). On `addon_reload` and when the addon is disabled, the layout is removed by itself; you do not need to call `addons.layout_unload` for that. The base game does not change your `opts` table.
+
+For a preview or a file check without creating persistent smart terrains, pass `smarts = false`: `addons.layout_load("plugins\\my_mode\\layout.ltx", {smarts = false})`. An editor draft loaded through `layout_load_text` with `opts.id` does not create smart terrains.
 
 ## How do you use points, areas, and routes?
 
@@ -138,6 +152,52 @@ end
 ```
 
 `layout_route` returns `nil, "other_level"` if the route is described for a level other than the loaded one: points are checked against the AI grid of the loaded level.
+
+## How do you add a layout smart terrain?
+
+A layout smart terrain is a regular smart terrain that the base game creates from the file. It lives in the save, gets a stable name, and participates in the simulation as `base`, `camp`, `resource`, `point`, `lair`, or `territory`. It needs coordinates and both vertices (`level_vertex_id`, `game_vertex_id`); the editor takes them from a point on the AI grid.
+
+```ini
+[level@l01_escape]
+smarts = camp
+
+[smart@l01_escape@camp]
+position = -202.0, -19.9, -159.0
+level_vertex_id = 123456
+game_vertex_id = 789
+type = camp
+title = st_my_mode_camp
+owner = stalker
+radius = 30
+max_population = 10
+jobs = counter
+services = trader, mechanic
+
+[job@l01_escape@camp@counter]
+kind = generic_point
+
+[service@l01_escape@camp@trader]
+job = counter
+trade = misc\trade\trade_stalker.ltx
+
+[service@l01_escape@camp@mechanic]
+```
+
+```lua
+local rec = addons.layout_smart("my_mode", "camp")
+local obj = addons.layout_smart_object("my_mode", "camp")
+if rec then
+  utils.debug("[my_addon] layout smart %s type=%s", rec.name, rec.type)
+end
+```
+
+- Add the file with the smart terrain to `[gw_level_layouts]` (see above). The same file may stay in `rules.layout`; the duplicate does not create a second smart terrain.
+- The stable name will be `gwls_my_mode_l01_escape_camp`. The Faction Editor stores owner and type overrides by this name.
+- To populate the point later, leave `owner` empty. In Faction Editor → Bases, select the location pack, assign the owner and point type, then start a new game. Leave both `section` and `faction` empty for a service that follows the owner. Clearing the owner on the map overrides the layout default.
+- Assign faction leaders on the Bases tab. Services, including `unik`, cannot use `*_sim_squad_leader` sections. You can station squads at a layout smart terrain. Player start locations are limited to `all.spawn` points because the engine places the player before it creates layout smart terrains.
+- In this example the trader receives the `counter` job and the `trade_stalker.ltx` profile. Choose a profile in the HUD or ImGui. For a custom NPC use the `unik` role and specify a squad in `section`. Replace the sample coordinates and vertex IDs with your own export.
+- If you only need to inspect the layout without smart terrains, load it with `{smarts = false}`.
+- More: "[Layout smart terrains](../../lua_api/#layout-smart-terrains-smart)".
 
 ## How do you use a patrol in NPC logic?
 
@@ -303,7 +363,7 @@ depends = gwd_base_building
 ```ini
 ; layout.ltx, the editor export
 [layout]
-format = 1
+format = 2
 id     = my_mode
 levels = l01_escape
 ; editor comment: which addons and how many decor entries each has
@@ -328,7 +388,8 @@ requires_auto = gwd_base_building, my_decor_pack
 | `layout_patrol` returns `nil` | the file is not written in `[gw_patrol_files]`, the path was rejected (the name is taken), or the addon with the patch is disabled; look for `* [GW] patrol paths` in the log |
 | draft paths are not visible to NPCs | `level.patrol_paths_load` makes runtime paths: NPCs that already took a path do not re-read it, and the paths disappear after the game loads |
 | `layout_route` returns `nil, "other_level"` | the route is for a level other than the loaded one |
+| a smart terrain was not created | the file is not in `[gw_level_layouts]` or the active `rules.layout`, `level_vertex_id` / `game_vertex_id` are wrong, the vertex belongs to another level or another location pack |
 | decor did not appear | the entry sleeps (the reason is in the log), the layout was loaded with `decor = false`, or the player is farther than 120 m |
-| `format N is newer than 1 of this game - not loaded` | the file was made for a newer layout format |
+| `format N is newer than 2 of this game - not loaded` | the file was made for a newer layout format |
 
 For mode rules in general, see "[Mode rules](../../lua_api/#mode-rules-rules)". For routes, see "[Routes](../../lua_api/#routes-addonsroute_)". For patrol paths in Lua, see "[Patrol paths from ltx](../../lua_api/#patrol-paths-from-ltx-levelpatrol_paths_load-patrol_path_remove-patrol_path_is_runtime)".

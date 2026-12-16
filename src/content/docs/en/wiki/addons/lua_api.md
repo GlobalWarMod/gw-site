@@ -75,6 +75,7 @@ importedUpdated: 2026-11-27
 | `addons.layout_point(id, name[, level])`, `addons.layout_points(id[, level[, tag]])`, `addons.layout_area(...)`, `addons.layout_areas(...)` | point/area or list | same |
 | `addons.layout_route(id, name[, level])`, `addons.layout_routes(id[, level])` | `route id, props` or `nil, reason` / list of names | same |
 | `addons.layout_patrol(id, name)`, `addons.layout_patrols(id[, level])` | path name or `nil` / list of names | same |
+| `addons.layout_smarts(id[, level])`, `addons.layout_smart(id, name[, level])`, `addons.layout_smart_object(id, name[, level])` | smart records / record / object or `nil` | same |
 | `addons.layout_decor(id[, level])`, `addons.layout_decor_object(id, key)`, `addons.layout_decor_enable(id, on)` | entries / object or `nil` / `bool` | same |
 | `addons.layout_bound(...)`, `addons.layout_bounds(...)`, `addons.layout_inside(...)`, `addons.layout_bounds_at(...)`, `addons.layout_bound_objects(...)` | outline / list / `bool` / list | "[Bounds](#contours-bound)" in the "Level layout" section. The events `layout_bound_on_enter` / `layout_bound_on_leave` are there too |
 | `addons.layout_in_area(...)`, `addons.layout_area_objects(...)`, `addons.layout_point_use(...)`, `addons.layout_point_prop(...)`, `addons.layout_point_prop_object(...)` | `bool` / list / object | "[Areas](#areas-enter-and-leave)" and "[Usable points](#usable-points-use-and-an-object-on-a-point-prop)" in the "Level layout" section. The events `layout_area_on_enter` / `layout_area_on_leave`, `layout_point_on_focus`, `layout_point_on_use` are there too |
@@ -1153,7 +1154,7 @@ The base mode "Survival" takes the points and the mutant march from the same ser
 
 ## Level layout (`addons.layout_*`)
 
-A layout is one ltx file with named **points**, **areas**, **routes**, **patrol paths**, and **decor** for one or more levels. The `gwd_level_editor` addon makes it (or you write it by hand). A mode attaches it with the `rules.layout` rule, and the mode code asks: "where is point `spawn_1`?", "which areas have the tag `safe`?", "which route should the wave take?". The code is in `gamedata\scripts\gw_level_layout.script`, the facade is `addons.layout_*` (`addons.script`), and the settings are in `gamedata\configs\misc\gw_level_layout.ltx`. For a step-by-step guide, see "[How to: level layout](../howto/level_layout/)".
+A layout is one ltx file with named **points**, **areas**, **routes**, **patrol paths**, **smart terrains**, and **decor** for one or more levels. The `gwd_level_editor` addon makes it (or you write it by hand). A mode attaches it with the `rules.layout` rule, and the mode code asks: "where is point `spawn_1`?", "which areas have the tag `safe`?", "which route should the wave take?", "which smart terrain did `camp` create?". The code is in `gamedata\scripts\gw_level_layout.script` and `gw_layout_smarts.script`, the facade is `addons.layout_*` (`addons.script`), and the settings are in `gamedata\configs\misc\gw_level_layout.ltx`. For a step-by-step guide, see "[How to: level layout](../howto/level_layout/)".
 
 Errors are not thrown. A wrong call writes a `[layout] ...` warning to the log and returns `nil` or `false`.
 
@@ -1163,13 +1164,17 @@ The file lies at a path relative to `$game_config$` (for example, `gamedata\conf
 
 | Section | What it holds |
 |---|---|
-| `[layout]` | `format = 1` (a file newer than the game version is not loaded: reason `"format"`). `id` is required, made of Latin letters, digits, and `_` (if missing: `"no_id"`). `levels` is a comma-separated list of levels. `title` is the name. `requires` lists the ids of the layout's addons: those whose sections and models the decor uses (the `gwd_level_editor` editor writes them itself) and those you add by hand. If an addon from `requires` does not work (`addon_lua.addons()`: `state` is not `"active"`; on an engine without the list, its Lua part is not loaded), the log gets the warning `<id>: needs the addons X, Y - their decor sections may sleep`, the decor records may "sleep", and the player gets one `addons.notify("default", ...)` notification per Lua state (strings `st_gw_layout_missing_title` / `st_gw_layout_missing_text`). `requires_auto` lists which of the `requires` the editor found from the decor; the base game does not read it |
-| `[level@<level>]` | `points`, `areas`, `decor` are names of sections with records (by default `point@<level>`, `area@<level>`, `decor@<level>`). `routes`, `patrols`, `bounds` are comma-separated lists of names |
+| `[layout]` | `format = 2` (old `format = 1` is still read; a file newer than the game version is not loaded: reason `"format"`). `id` is required, made of Latin letters, digits, and `_` (if missing: `"no_id"`). `levels` is a comma-separated list of levels. `title` is the name. `requires` lists the ids of the layout's addons: those whose sections and models the decor uses (the `gwd_level_editor` editor writes them itself) and those you add by hand. If an addon from `requires` does not work (`addon_lua.addons()`: `state` is not `"active"`; on an engine without the list, its Lua part is not loaded), the log gets the warning `<id>: needs the addons X, Y - their decor sections may sleep`, the decor records may "sleep", and the player gets one `addons.notify("default", ...)` notification per Lua state (strings `st_gw_layout_missing_title` / `st_gw_layout_missing_text`). `requires_auto` lists which of the `requires` the editor found from the decor; the base game does not read it |
+| `[level@<level>]` | `points`, `areas`, `decor` are names of sections with records (by default `point@<level>`, `area@<level>`, `decor@<level>`). `routes`, `patrols`, `bounds`, and `smarts` are comma-separated lists of names |
 | `[point@<level>]` | `<name> = x, y, z[, h] [\| tag, tag, options]` is a point. `h` is the direction (`0` by default), and tags are for the `layout_points(id, level, tag)` query. Options: `use = <localization string> \| 1`, `use_radius = <m>`, `prop = <section \| model>`. Other `key = value` pairs go to the point's `opts` (see "[Usable points](#usable-points-use-and-an-object-on-a-point-prop)") |
 | `[area@<level>]` | `<name> = x, y, z, radius [\| tag, tag]` is a circular area. It is tracked by the events `layout_area_on_enter` / `layout_area_on_leave` (see "[Areas: enter and leave](#areas-enter-and-leave)") |
 | `[route@<level>@<name>]` | `pNNN = x, y, z` is exactly the `addons.route_load` route format (see "Routes") |
 | `[route@<level>@<name>.props]` | any keys (for example `target = <smart terrain>`). `addons.layout_route` returns them as the second value; the values are strings |
 | `[patrol@<level>@<name>]` | an engine patrol path. For the format, see "[Patrol paths from ltx](#patrol-paths-from-ltx-levelpatrol_paths_load-patrol_path_remove-patrol_path_is_runtime)". The engine reads it when it loads the spawn, if the file is listed in `[gw_patrol_files]` (below) |
+| `[smart@<level>@<name>]` | a persistent layout smart terrain: `position = x, y, z`, `level_vertex_id`, `game_vertex_id`, `type`, `title`, `owner`, `radius`, `max_population`, `jobs`, `services`. Details: "[Layout smart terrains](#layout-smart-terrains-smart)" |
+| `[job@<level>@<smart>@<name>]` | a smart job record: `kind`, `path`, `look`, `cover`, `point`, `logic`, `section`, `role`, `priority`. Supports 20 built-in jobs and `custom` logic |
+| `[job@<level>@<smart>@<name>.params]` | arbitrary string job parameters (`key = value`) |
+| `[service@<level>@<smart>@<role>]` | a smart service record: `section`, `faction`, `trade`, `job`. Services track the current owner and garrison |
 | `[decor@<level>]` | `dNNNN = <section>, x, y, z, h, p, b [\| visual = <model>, lift = <meters>]` is a decor record (below) |
 | `[bound@<level>@<name>]` | a contour: `pNNN = x, y, z` (3 or more vertices), `bottom`, `top`, `tags`. For details, see "[Contours](#contours-bound)" |
 
@@ -1178,7 +1183,7 @@ A record that cannot be parsed (no three numbers, no radius) is skipped with the
 ```ini
 ; plugins\my_mode\layout.ltx - the layout of the my_mode mode
 [layout]
-format = 1                       ; file format version; currently 1
+format = 2                       ; file format version; format = 1 is still read
 id     = my_mode                 ; layout id: all addons.layout_* calls use it
 title  = My mode                 ; name (optional)
 levels = l01_escape              ; which levels the file describes
@@ -1189,6 +1194,7 @@ requires =                       ; ids of the layout's addons, comma-separated: 
 [level@l01_escape]
 routes  = wave_red               ; route names of this level
 patrols = my_mode_guard          ; patrol path names of this level
+smarts  = camp                   ; smart terrain names of this level
 ; points, areas, decor are not set: the sections point@l01_escape, area@l01_escape, decor@l01_escape are used
 
 [point@l01_escape]
@@ -1210,6 +1216,29 @@ p0:name = wp00                   ; point name for NPC logic
 p0:position = -216.4, -19.9, -164.1
 p1:name = wp01
 p1:position = -210.0, -19.9, -160.0
+
+[smart@l01_escape@camp]
+position = -202.0, -19.9, -159.0 ; x, y, z
+level_vertex_id = 123456          ; AI-grid vertex
+game_vertex_id = 789              ; game graph vertex
+type = camp                       ; resource/base/camp/point/lair/territory
+title = st_my_mode_camp           ; localization id or author name
+owner = stalker                   ; empty - no owner
+radius = 30
+max_population = 10
+jobs = guard_1
+services = trader
+
+[job@l01_escape@camp@guard_1]
+kind = guard
+path = my_mode_guard
+role = guard
+priority = 25
+
+[service@l01_escape@camp@trader]
+section = my_mode_trader_squad
+faction = stalker                 ; empty - smart owner
+job = guard_1
 
 [decor@l01_escape]
 ; section, x, y, z, heading, pitch, roll (radians) | model, lift above the floor in meters
@@ -1249,6 +1278,23 @@ local function show()
   end
 end
 ```
+
+### Installing a layout for smart terrains: `![gw_level_layouts]`
+
+Layout smart terrains must be known to the simulation before start positions are populated. For that, list the layout file in the `[gw_level_layouts]` section with a DLTX patch in your own `configs\mod_system_<id>.ltx`. Each key is a comma-separated list of files relative to `$game_config$`:
+
+```ini
+; gamedata\configs\mod_system_my_mode.ltx (DLTX patch)
+![gw_level_layouts]
+; the key is any; by convention the mode id; the value is the layout file (comma-separated list)
+my_mode = plugins\my_mode\layout.ltx
+```
+
+- The base game reads these files before `fill_start_position`, creates smart terrains only for levels with valid `level_vertex_id` and `game_vertex_id`, and gives them stable names `gwls_<layout>_<level>_<smart>`.
+- The same file may stay in `rules.layout`: the duplicate is skipped, and the mode still gets points, areas, routes, and decor in the regular way.
+- The Faction Editor reads `[gw_level_layouts]` and the active `layout` rule, shows these smart terrains on the map as external points (`CUIFactionEditorMapWnd:ClearExternalSmarts()` / `AddExternalSmart(name, level, position, type, owner, title)`), and does not mix them into the shared `all.spawn` cache.
+- Type and owner changes made by the project owner in the Faction Editor take priority over the layout file: type and `max_population` come from `misc\simulation_objects_props_custom.ltx`, owner comes from `misc\simulations\default_custom.ltx`, by the stable smart terrain name.
+- The save stores the ids of created smart terrains and the layout passports. After a load, the base game does not populate them again and does not resurrect a smart terrain that was already released.
 
 ### Layout patrol paths: `![gw_patrol_files]`
 
@@ -1299,8 +1345,8 @@ The streamer settings are in the `[gw_layout_settings]` section of `gamedata\con
 
 | Function | What it does and returns |
 |---|---|
-| `addons.layout_load(file[, opts])` | loads a layout from a file (path relative to `$game_config$`). Returns `id` or `nil, reason`: `"no_file"`, `"no_id"`, `"format"`, `"exists"` (a layout with this `id` is already loaded from another file; the same file again just returns `id`). `opts`: `decor = false` means no decor. `on_decor = function(obj, {layout, key, sec, level})` is called when a decor instance goes online. `replace = true` replaces the loaded layout with the same `id` (it keeps its place in the load order, which determines the focus priority of points and the order of `layout_bounds_at`). `owner` is the owner and takes priority over everything else. Without `owner`, the owner is the calling addon, also outside `on_load`. `addon_reload` and turning the addon off remove its layouts. The base game does not change the `opts` table (it works with a copy) |
-| `addons.layout_load_text(text, name[, opts])` | the same from ltx text (an editor draft). `name` is only for the log. Reasons: also `"no_text"`. `opts.patrols = true` hands the paths to the engine at once (`level.patrol_paths_load`) after the layout is accepted. `opts.id` loads under this id instead of `[layout] id` (this is how the editor shows a draft next to the mode's layout). Loading again under the same `id`: the same `name` and the same text do nothing (returns `id`, paths are not rewritten in the engine). Another text or another `name` without `replace = true` gives `nil, "exists"`. With `replace = true` the layout is replaced in place. The text is checked before parsing (`utils.ltx_text_precheck`). A structure error (a section header without `]`, a section twice, a parent not declared above, `#include`) gives `nil, "format"` and the warning `text:<name> is refused - line N: ...` with the line number |
+| `addons.layout_load(file[, opts])` | loads a layout from a file (path relative to `$game_config$`). Returns `id` or `nil, reason`: `"no_file"`, `"no_id"`, `"format"`, `"exists"` (a layout with this `id` is already loaded from another file; the same file again just returns `id`). `opts`: `decor = false` means no decor. `smarts = false` skips layout smart creation. `on_decor = function(obj, {layout, key, sec, level})` is called when a decor instance goes online. `replace = true` replaces the loaded layout with the same `id` (it keeps its place in the load order, which determines the focus priority of points and the order of `layout_bounds_at`). `owner` is the owner and takes priority over everything else. Without `owner`, the owner is the calling addon, also outside `on_load`. `addon_reload` and turning the addon off remove its layouts. The base game does not change the `opts` table (it works with a copy) |
+| `addons.layout_load_text(text, name[, opts])` | the same from ltx text (an editor draft). `name` is only for the log. Reasons: also `"no_text"`. `opts.patrols = true` hands the paths to the engine at once (`level.patrol_paths_load`) after the layout is accepted. `opts.smarts = false` skips smart terrains. `opts.id` loads under this id instead of `[layout] id` (this is how the editor shows a draft next to the mode's layout). A draft with `opts.id` never creates smart terrains, even when `smarts` is not set. Loading again under the same `id`: the same `name` and the same text do nothing (returns `id`, paths are not rewritten in the engine). Another text or another `name` without `replace = true` gives `nil, "exists"`. With `replace = true` the layout is replaced in place. The text is checked before parsing (`utils.ltx_text_precheck`). A structure error (a section header without `]`, a section twice, a parent not declared above, `#include`) gives `nil, "format"` and the warning `text:<name> is refused - line N: ...` with the line number |
 | `addons.layout_unload(id)` | unloads; returns `true`, or `false` if there is no such layout. Removes routes defined from the text layout, decor instances, and the runtime paths this layout actually handed to the engine through `opts.patrols` (only if the path is still runtime and was not added by another loaded layout) |
 | `addons.layouts()` | a list `{id, source, file, owner, levels, decor, title}` of loaded layouts in load order |
 | `addons.layout_levels(id)` | a list of the layout's levels |
@@ -1311,6 +1357,9 @@ The streamer settings are in the `[gw_layout_settings]` section of `gamedata\con
 | `addons.layout_routes(id[, level_name])` | route names |
 | `addons.layout_patrol(id, name)` | the patrol path name (as the engine knows it), if it is in the layout **and** the engine knows it; otherwise `nil`. `name` is as in `patrols =` or the engine name |
 | `addons.layout_patrols(id[, level_name])` | patrol names from the layout as the engine knows them (without an engine check): the section name in lowercase or the `name` key |
+| `addons.layout_smarts(id[, level_name])` | copies of layout smart terrain records. Fields: `key` (name from the file), `name` (stable ALife name `gwls_<layout>_<level>_<key>`), `layout`, `level`, `x`, `y`, `z`, `lvid`, `gvid`, `type`, `title`, `owner`, `radius`, `max_population`, `jobs`, `services`, and, after creation, `id`. You may read the table, but editing it does not change the smart terrain |
+| `addons.layout_smart(id, name[, level_name])` | one smart terrain record by its name from the file (`[smart@...@<name>]`), or `nil` |
+| `addons.layout_smart_object(id, name[, level_name])` | the server object of the smart terrain, if it has already been created and belongs to this record; otherwise `nil` |
 | `addons.layout_decor(id[, level_name])` | copies of decor records `{key, sec, x, y, z, h, p, b, visual, lift, opts, id, sleep}`. `id` is the instance id while it is created; `sleep` is the reason for sleeping |
 | `addons.layout_decor_object(id, key)` | the game object of record `key` of the loaded level while the instance is online; otherwise `nil` |
 | `addons.layout_decor_enable(id, on)` | turns the layout's decor display on or off; `false` if there is no such layout |
@@ -1323,6 +1372,65 @@ The streamer settings are in the `[gw_layout_settings]` section of `gamedata\con
 | `addons.layout_point_prop(id, name, what \| false \| nil[, {level, h, lift}])`, `addons.layout_point_prop_object(id, name)` | `bool` / object or `nil`: puts or replaces (`what`) the object on the point during the game, removes it (`false`), or returns it to the file's state (`nil`) |
 
 A layout lives until the end of the Lua state (loading a save, a new game). A mode with `rules.layout` gets it again on each level. If you loaded a layout by hand, load it again in `on_game_start` / `actor_on_first_update` and remove it in `on_unload` (`addons.layout_unload`). `addon_reload <id>` and turning the addon off remove its layouts themselves (by owner and by the `on_decor` environment).
+
+### Layout smart terrains (`smart`)
+
+A layout smart terrain is a regular ALife smart terrain of class `SMRTTRRN`, created by the base game from a layout file. Use it when a mode or addon needs a persistent camp, base, resource point, or lair without editing `all.spawn`. The base game creates it through `alife():create_smart("gw_layout_smart", vector, lvid, gvid, name)`, where `name` is already stable: `gwls_<layout>_<level>_<name>`. This engine export only adds smart creation with a chosen name; the existing `alife():create` overloads and the Plugin API ABI did not change.
+
+The smart name in the file (`[smart@l01_escape@camp]`) must be unique within the level and made of lowercase Latin letters, digits, and `_`. The position, `level_vertex_id`, and `game_vertex_id` are required. If the vertices are invalid, belong to another level, or, on the loaded level, do not match the position, the record is skipped with a `[layout smarts] ... invalid AI/game vertex or another location pack; skipped` warning.
+
+If two combinations yield the same stable name, the second layout load returns `nil, "smart_collision"`. While any addon listed in `requires` is unavailable, the Bases map and the simulation both skip the smart terrains of that layout.
+
+Fields of `[smart@...]`:
+
+| Key | Meaning |
+|---|---|
+| `position` | `x, y, z`, the smart terrain point |
+| `level_vertex_id`, `game_vertex_id` | AI-grid and game graph vertices. `game_vertex_id` defines the level and simulation distances |
+| `type` | `resource`, `base`, `camp`, `point`, `lair`, or `territory`; default is `territory` |
+| `title` | localization id or author name. For the map and smart terrain title, the base game translates it through `game.translate_string`; empty means the file name |
+| `owner` | owner faction; empty means no owner. Values `"none"` and `"monster"` do not set an owner |
+| `radius` | squad arrival radius, m; invalid or nonpositive values become `30` |
+| `max_population` | smart terrain population limit, a whole number from `0` to `65534`. Invalid values default to `10` |
+| `jobs` | names of `[job@<level>@<smart>@<name>]` sections |
+| `services` | roles of `[service@<level>@<smart>@<role>]` sections |
+
+A job references a patrol in `path` and an optional look path in `look`. Leave `priority` blank for automatic priority. Enter `0` to set the priority explicitly to zero. Put extra scheme parameters in `[job@<level>@<smart>@<name>.params]`. Normal job conditions still apply, including the night check for sleep. Choose one of these `kind` values.
+
+| Job | Requirements |
+| --- | --- |
+| `generic_point`, `campfire_point`, `mob_home` | Smart terrain center |
+| `walker`, `patrol`, `surge`, `collector`, `sleep` | Patrol path. For `sleep` use one or two points |
+| `guard`, `follower` | Each `follower` needs exactly one `guard` on the same path. Two `guard` jobs on that path make the assignment ambiguous. |
+| `camper`, `sniper` | A path. The look path must differ from the main path |
+| `animpoint`, `animpoint_surge` | An existing smart cover name in `cover` |
+| `beh`, `beh_surge`, `beh_trader` | A layout point name in `point`. The `beh_trader` job lets NPCs sell items |
+| `heli_move`, `heli_hide`, `heli_move_point` | Patrol path |
+| `custom` | A `logic` file and a `section` with an `active` scheme. Paths are absolute by default. Supports `prefix_name`, `prior`, `suitable`, `monster_job` and `heli_job`. The scheme determines the job type ID. To override it, specify a registered `job_type_id` in the parameters |
+
+Services create squads. In `services` list each role at most once. Choose from `mechanic`, `trader`, `barmen`, `medik`, `explorer` and `unik`. A `[service@<level>@<smart>@<role>]` section can specify a squad `section` of class `ON_OFF_S`. The squad must define `npc` or `npc_random`. If `section` is empty, the game looks up `<faction>_sim_squad_<role>`. To spawn the squad, it checks the service `faction` first, then the faction of the specified squad, then the current owner. If none is available, the service waits for settlement. The `job` field reserves a job for this role. Assign a job to only one service. If the job specifies a `role`, it must match the service role.
+
+Assign faction leaders on the Bases tab. Services, including `unik`, cannot use `*_sim_squad_leader` sections. You can station squads at a layout smart terrain. Player start locations are limited to `all.spawn` points because the engine places the player before it creates layout smart terrains.
+
+Set `trade` to a file relative to `configs` with a `[trader]` section. An empty field or an unavailable profile keeps normal trading. The layout accounts for live and packed squads and only removes services it created when unloaded.
+
+The Bases map accepts extra points via `CUIFactionEditorMapWnd:AddExternalSmart(name, level, position, type, owner, title)`. It returns a point ID or `MAX_U32_TYPE_SIZE` on failure. The `ClearExternalSmarts()` method clears them in this window. The menu reads installed files and static `layout` rules. It does not call mode functions.
+
+```lua
+local smart = addons.layout_smart("my_mode", "camp")
+if smart then
+  utils.debug("[my_addon] %s type=%s owner=%s", smart.name, smart.type, smart.owner)
+end
+
+local se = addons.layout_smart_object("my_mode", "camp")
+if se then
+  utils.debug("[my_addon] smart object id=%s", tostring(se.id))
+end
+```
+
+Simulation props for a layout smart terrain come from the runtime provider `core.layout_smarts`: it takes numeric keys from the `default_<type>` section of `misc\simulation_objects_props.ltx`, sets the type flags (`base`, `camp`, `lair`, and so on) and `max_population`, then applies `misc\simulation_objects_props_custom.ltx` by the stable smart terrain name. The numeric snapshot of the final props is published to `data_bus` under `simulation/props/<smart name>` as an array `{"key1", value1, "key2", value2, ...}`. Native code such as `gw_eoc` reads the same data; the Plugin API ABI did not change for this.
+
+Drafts and previews: `addons.layout_load_text(text, name, {id = "<draft>"})` does not create persistent smart terrains. To check a file without smart terrains, pass `opts.smarts = false` to `addons.layout_load` or `addons.layout_load_text`. Smart terrains are removed only for their own layout, on a safe tick through `smart_terrain.release_runtime_smart`, not from a registration callback.
 
 ### Contours (`bound`)
 

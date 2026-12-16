@@ -11,6 +11,8 @@ The versioning policy and a list of changes that matter to an addon author. **Th
 
 See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeline/)", "[How-to and FAQ](../howto/)", "[Addons](../)".
 
+2026-12-16 — Added: layout format `2` with smart terrains, installation through `[gw_level_layouts]`, the `addons.layout_smarts`, `layout_smart`, `layout_smart_object` API, `simulation/props/<smart_name>` props snapshots, and preview rules without smart terrains.
+
 2026-12-15 — Fixed: isolated control contexts, input release on tab changes and hiding, screen recreation, list scaling, the default `scroll_view` template, and the split between `suspend` and `release` for a cached window. Options correctly roll back changes and refresh native token combos on reopening.
 
 2026-12-15 — Added: `addons.ui.templates`, `scroll_view`, the `influence` slider profile, native editor options, shared mode drawing primitives. Fixed: showing decorations again keeps input disabled; percentage commit callbacks are registered once.
@@ -57,6 +59,14 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 ## Changelog
 
 Only what an addon author sees.
+
+### 2026-12-16 — layout smart terrains
+
+- Added: layout format `2` with smart terrains `[smart@<level>@<name>]`, jobs `[job@<level>@<smart>@<name>]` / `[job@<level>@<smart>@<name>.params]`, and services `[service@...]`. Old `format = 1` is still read as before. Added 20 built-in jobs, external logic, six service roles and a trade profile picker.
+- Added: installing files with smart terrains through a `[gw_level_layouts]` DLTX patch. Smart terrains get stable names `gwls_<layout>_<level>_<smart>`, are created before start positions are populated, and appear in the Faction Editor as external map points. `[gw_patrol_files]` for patrols remains a separate section.
+- Added: `addons.layout_smarts(id[, level])`, `addons.layout_smart(id, name[, level])`, `addons.layout_smart_object(id, name[, level])`. The docs cover saved ids, owner/type overrides from Faction Editor files, `opts.smarts = false`, and the rule that a draft with `opts.id` does not create persistent smart terrains.
+- Fixed duplicate smart terrain registration and lost service assignments when packing a garrison. Jobs sharing an external logic section can now go to different NPCs. The editor checks guard relief and role conflicts before export.
+- Added: runtime props provider documentation for layout smart terrains: final numeric props are published to `data_bus` under `simulation/props/<smart_name>`; the Plugin API ABI did not change. See "[Level layout](../lua_api/#level-layout-addonslayout_)" and "[How to: level layout](../howto/level_layout/)".
 
 ### 2026-12-15 — native Lua API for modes and save dossiers
 
