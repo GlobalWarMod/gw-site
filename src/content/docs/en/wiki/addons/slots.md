@@ -97,7 +97,7 @@ The list in the game is the console command `slot_list`.
 
 ## Slot provider
 
-An addon becomes a provider with a `[slot.<slot>]` section in `addon.ltx`. There can be several sections, one per slot.
+An addon becomes a provider with a `[slot.<slot>]` section in `addon.ltx`. Use a separate variant section for each additional choice in the same slot.
 
 ```ini
 [addon]
@@ -147,6 +147,26 @@ my_menu\
 - The plugin and `[lua] entry` of a provider addon work only while at least one of its providers is active (see "[Addon types](../layout/#addon-types)"). If none of its `[slot.*]` sections became a provider (unknown slot, wrong `files`, etc.), the addon works as a regular one: the plugin loads at startup, and `[lua] entry` is called in every Lua state.
 
 Samples: `GlobalWar\addons\tests\test_slot` (a provider of `ui.main_menu`), `test_weather` (a provider of `world.weather`).
+
+### Multiple choices from one addon
+
+A pack can add more choices to a single slot with `[slot.<slot>.variant.<key>]`. For example, an addon with `id = gwd_cursors` can offer two cursors.
+
+```ini
+[slot.ui.cursor]
+name = st_perimeter
+preview = ui\gwd_cursors\perimeter
+
+[slot.ui.cursor.variant.frost]
+name = st_frost
+preview = ui\gwd_cursors\frost
+```
+
+The first choice keeps the ID `gwd_cursors` and uses `slots\ui.cursor\gamedata\`. The second has the ID `gwd_cursors__frost` and uses `slots\ui.cursor.variant.frost\gamedata\`. The optional `files` key overrides the folder as usual. Put translations and previews in the shared content. Only the chosen set is mounted. Older engines recognize only the plain section.
+
+Use lowercase ASCII letters, digits and single underscores in the key. It cannot start with an underscore. The full provider ID must fit in 64 characters and must not match an addon ID or another provider of the slot. An exact declared slot name takes precedence over interpreting a variant suffix. The `world` slot still uses location packs.
+
+Pass the full provider ID to `addons.slot_select`. The same ID appears in `addons.slot_active`, callbacks and the saved choice. The addon owns every variant and its Lua modules. Read `provider.owner` to identify it.
 
 ## Own slots of an addon
 
@@ -290,7 +310,7 @@ end
 
 ```lua
 -- slots\ui.main_menu\gamedata\scripts\my_menu_slot.script
--- slot - slot id ("ui.main_menu"), provider - provider id (the addon id)
+-- slot - slot id ("ui.main_menu"), provider - full provider id
 function on_slot_active(slot, provider)
   utils.debug("[addon:my_menu] %s: provider %s is active", slot, provider)
   -- When the game starts straight into a level (-start, -load), this call

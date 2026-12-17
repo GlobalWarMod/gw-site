@@ -1886,12 +1886,14 @@ end
 
 ## Slots
 
+A [slot variant](../slots/#multiple-choices-from-one-addon) has a distinct `provider.id`, for example `gwd_cursors__frost`. Select it with `addons.slot_select("ui.cursor", "gwd_cursors__frost")`. The `provider.owner` field holds the addon ID (`gwd_cursors`) or `core` for a built-in provider. For older engines use `provider.owner or provider.id` for addon providers.
+
 For details about slots, see "[Slots](../slots/)".
 
 ```lua
 -- All slots: { [slot] = { id, name, owner, save_bound, restart, live,
 --                         active, chosen, deferred,
---                         providers = { {id, name, description, preview,
+--                         providers = { {id, owner, name, description, preview,
 --                                        entry, panel, version, builtin,
 --                                        active, live_ok}, ... } } }
 -- name / description - string ids; owner - "core" or the id of the addon

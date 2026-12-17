@@ -1886,12 +1886,14 @@ end
 
 ## Слоты
 
+У [варианта слота](../slots/#несколько-вариантов-от-одного-аддона) есть отдельный `provider.id`, например `gwd_cursors__frost`. Выберите его через `addons.slot_select("ui.cursor", "gwd_cursors__frost")`. Поле `provider.owner` содержит ID аддона (`gwd_cursors`) или `core` у встроенного провайдера. Для совместимости с прежними движками у провайдеров аддонов используйте `provider.owner or provider.id`.
+
 Подробно о слотах — "[Слоты](../slots/)".
 
 ```lua
 -- Все слоты: { [слот] = { id, name, owner, save_bound, restart, live,
 --                         active, chosen, deferred,
---                         providers = { {id, name, description, preview,
+--                         providers = { {id, owner, name, description, preview,
 --                                        entry, panel, version, builtin,
 --                                        active, live_ok}, ... } } }
 -- name / description - id строк; owner - "core" или id аддона,
