@@ -47,7 +47,7 @@ python gw_addon_tool.pyz check D:\work\my_addons\my_tex --repo D:\repos\my_tex
 1. A "new addon" request (Issue) in the repository `Global-War-Addons/index`; after approval a bot creates the repository `Global-War-Addons/<id>` from the template and invites you. Fill in the `catalog/` card in it (the template README).
 2. A GitHub token (fine-grained, `Contents: write` on the addon repository).
 3. Launcher → "Addons" → "Author mode": the working folder and the repository → "Check" → "Check and pack" → the token → "Publish".
-4. The catalog CI polls the organization every 15 minutes: the version appears in the catalog in about 15 minutes. The first publication and new capabilities (`[capabilities]`) go through moderator review.
+4. The catalog CI picks up the release on its next scheduled check. GitHub may delay a run. The first publication and new capabilities (`[capabilities]`) go through moderator review.
 
 ## Do not replace base game scripts and configs entirely
 

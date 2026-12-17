@@ -79,7 +79,7 @@ See also: "[How the game assembles addons](../pipeline/)", "[What's new in the A
 
 ## Catalog and launcher
 
-- **Catalog** — the GitHub organization `Global-War-Addons`; each addon has its own repository `<id>`. A version is a GitHub Release with the tag `v<version>`. The catalog CI finds new releases by itself, usually within 15 minutes. More: "[How a version gets into the catalog](../publishing/#how-a-version-gets-into-the-catalog)".
+- **Catalog** — the GitHub organization `Global-War-Addons`; each addon has its own repository `<id>`. A version is a GitHub Release with the tag `v<version>`. The catalog CI checks for new releases on a schedule. More: "[How a version gets into the catalog](../publishing/#how-a-version-gets-into-the-catalog)".
 - **Validator** — checking an addon against the catalog rules: manifest, layout, the `catalog/` card, limits. The same validator is in the catalog CI, in the launcher, and in the author tool `gw_addon_tool.pyz check` (exit code 0 — ready, 1 — there are errors, 2 — startup failure). More: "[Checking without the launcher: gw_addon_tool](../publishing/#checking-without-the-launcher-gw_addon_tool)".
 - **Author mode** — a launcher window (the "Addons" view → "Author mode"): checking, packing, and publishing a release on GitHub without Python and `gh`. More: "[Author mode step by step](../publishing/#author-mode-step-by-step)".
 

@@ -86,7 +86,7 @@ More: "[Folder check](../../publishing/#folder-check)".
 1. A "new addon" request (Issue) in the `Global-War-Addons/index` repository. The bot creates the `Global-War-Addons/<id>` repository from a template and invites you.
 2. In the repository, fill in `addon.ltx` (the same as in the package) and the `catalog/` card. Addon files are not put in git.
 3. Publish a GitHub Release with the tag `v<version>` and the package archive - from the launcher ("Addons" → "Author mode") or by hand.
-4. The catalog CI polls the organization every 15 minutes itself, checks the archives and adds the version. A moderator looks first at the first publication, extended `[capabilities]`, a Lua scanner hit and a change of `type`.
+4. The catalog CI polls the organization on a schedule, checks the archives and adds the version. A moderator looks first at the first publication, extended `[capabilities]`, a Lua scanner hit and a change of `type`.
 
 ```
 my_ak\                    repository Global-War-Addons/my_ak (name = addon id)

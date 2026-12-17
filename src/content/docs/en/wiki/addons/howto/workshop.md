@@ -49,7 +49,7 @@ The “Publish” tab, step by step:
 5. Release plan — what will be uploaded, nothing changed yet.
 6. Upload.
 
-Then the catalog CI checks the release — up to 15 minutes. A moderator also looks at the first publication. After that the addon appears in the launcher catalog for all players; the release status is shown in the Workshop.
+The catalog CI picks up the release on its next scheduled check. GitHub may delay a run. A moderator also looks at the first publication. After that the addon appears in the launcher catalog for all players; the release status is shown in the Workshop.
 
 ## Next versions
 
