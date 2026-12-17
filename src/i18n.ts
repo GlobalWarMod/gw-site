@@ -162,7 +162,7 @@ const ru = {
 	'foot.pluginApi': 'Plugin API',
 	'foot.changelog': 'Что нового в API',
 
-	'tag.gameplay': 'Геймплей', 'tag.ui': 'Интерфейс', 'tag.npc': 'NPC', 'tag.quests': 'Квесты', 'tag.weather': 'Погода',
+	'tag.gameplay': 'Геймплей', 'tag.ui': 'Интерфейс', 'tag.menu': 'Меню', 'tag.npc': 'NPC', 'tag.quests': 'Квесты', 'tag.weather': 'Погода',
 	'tag.library': 'Библиотека', 'tag.cheats': 'Отладка', 'tag.survival': 'Выживание', 'tag.hud': 'HUD', 'tag.mutants': 'Мутанты',
 	'tag.economy': 'Экономика', 'tag.traders': 'Торговля', 'tag.weapons': 'Оружие', 'tag.armor': 'Броня', 'tag.locations': 'Локации',
 	'tag.graphics': 'Графика', 'tag.sounds': 'Звук', 'tag.ai': 'ИИ', 'tag.translation': 'Перевод',
@@ -331,7 +331,7 @@ const en: typeof ru = {
 	'foot.pluginApi': 'Plugin API',
 	'foot.changelog': 'What is new in the API',
 
-	'tag.gameplay': 'Gameplay', 'tag.ui': 'Interface', 'tag.npc': 'NPC', 'tag.quests': 'Quests', 'tag.weather': 'Weather',
+	'tag.gameplay': 'Gameplay', 'tag.ui': 'Interface', 'tag.menu': 'Menu', 'tag.npc': 'NPC', 'tag.quests': 'Quests', 'tag.weather': 'Weather',
 	'tag.library': 'Library', 'tag.cheats': 'Debug', 'tag.survival': 'Survival', 'tag.hud': 'HUD', 'tag.mutants': 'Mutants',
 	'tag.economy': 'Economy', 'tag.traders': 'Trade', 'tag.weapons': 'Weapons', 'tag.armor': 'Armor', 'tag.locations': 'Locations',
 	'tag.graphics': 'Graphics', 'tag.sounds': 'Sound', 'tag.ai': 'AI', 'tag.translation': 'Translation',
