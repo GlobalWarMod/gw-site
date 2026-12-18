@@ -3161,6 +3161,7 @@ These are engine functions and keys made for the "Base Building" addon, but they
 | `static_collision`, `npc_collision`, `is_ai_obstacle` on an inventory box | section keys | [below](#inventory-box-collision-static_collision) |
 | `npc_collision` on a physics object | section key | [below](#npcs-pass-through-a-physics-object-npc_collision) |
 | `CUIDialogWnd:AllowMovement(bool)`, `IsMovementAllowed()` | nothing / `bool` | [below](#cursor-over-the-game-without-pause-allowmovement) |
+| `CUIDialogWnd:SetWorkInPause(bool)` | nothing | [Dialog input while paused](#dialog-input-while-paused-setworkinpause) |
 | `level.weather_lock(name, forced[, owner])`, `weather_unlock([owner])`, `weather_locked()`, `weather_lock_owner()` | `bool` / `bool` / string or `nil` / string or `nil` | [below](#weather-the-levelweather_lock-lock-and-the-weather_on_changed-event) |
 | `weather_on_changed(weather, previous, fx, cycle)` | event bus event | same place |
 | `surge_on_before_start(kind, manual)` | event bus event with a result | [below](#cancel-a-surge-and-a-psi-storm-surge_on_before_start) |
@@ -3661,7 +3662,7 @@ The stash models `meshes\\dynamics\\equipment_cache\\*_case.ogf` (including the 
 This is how to show a cursor in a running game and give the mouse to your window while a key is held (like Alt in Genshin Impact), using the standard calls:
 
 - `get_hud():AddDialogToRender(wnd)`: the window (`CUIScriptWnd`) is only **drawn** over the HUD. It takes no input, and the camera and shooting work as usual.
-- `wnd:ShowDialog(false)`: the window gets input. The cursor is shown, the mouse moves it instead of the camera, and clicks, the wheel, and keys go to the window first. **Pause is not turned on** (only the main menu has it). `level.main_input_receiver()` returns this window (check your own with `mir:WindowName()`). Without `AllowMovement` (below), the actor stands still.
+- `wnd:ShowDialog(false)`: the window gets input. The cursor is shown, the mouse moves it instead of the camera, and clicks, the wheel, and keys go to the window first. To pause the game, call `device():pause(true)` separately. `level.main_input_receiver()` returns this window (check your own with `mir:WindowName()`). Without `AllowMovement` (below), the actor stands still.
 - `wnd:HideDialog()`: the cursor hides and the camera controls again. The window is also removed from drawing: return it with `get_hud():AddDialogToRender(wnd)` and `wnd:Enable(true)`.
 - To switch between modes: `ShowDialog` does not touch a window that is already shown (`IsShown()`), so before it call `get_hud():RemoveDialogToRender(wnd)` and `wnd:Show(false)`.
 - Key release: `on_key_release` arrives **before** the windows and is visible with a window open. But on Alt + Tab the engine resets the keys without a release (`CLevel::IR_OnDeactivate`), and with the console open the release goes to the console. `on_key_hold` is more reliable: it arrives every frame while the key is held. If it is missing for 2–3 frames in a row, the key was released.
@@ -3727,6 +3728,12 @@ end)
 ```
 
 A ready-made wrapper for this example (key hold, lost release, text input, lists with search) is the service `addons.mode_panel()`, section "[Mode panel](#mode-panel-addonsmode_panel)". Working examples are the mode panels of the `gwd_base_building` addon and the level layout editor `gwd_level_editor`. If your mode ends when any window is open (`level.main_input_receiver()`), skip your own: `mir:WindowName() == "my_panel"` (for the service panels, `P.owns(mir)`).
+
+### Dialog input while paused (SetWorkInPause)
+
+`wnd:SetWorkInPause(true)` lets a `CUIDialogWnd` or `CUIScriptWnd` receive input while the game is paused. The flag is off by default. On older builds, `wnd.SetWorkInPause == nil`. Check that the method exists before calling `device():pause(true)`.
+
+The [debug spawner](#debug-spawner) enables the flag before pausing. It checks `device():is_paused()`. If the game is running, it calls `device():pause(true)` separately and records that it paused the game. When you close the window or clear the checkbox, it calls `device():pause(false)` only if it paused the game itself. Use `time_global_async()` for UI delays because this clock keeps running during pause.
 
 ### Weather: the level.weather_lock lock and the weather_on_changed event
 
@@ -5943,7 +5950,7 @@ A spawn and teleport window for debugging. It works **only with the `-dbg` launc
 - "Object" (with a level): the nearest object by part of the name or `clsid.<class>`, NPC logic (set, return, reread ini), the debug HUD following an object. The keys of the former window (`xrs_debug_tools.ltx`): `F1` — the nearest stalker into the "Object" tab, `F2` — mark a spawn point where the actor stands;
 - "Icons" (also without a level): an item's `inv_grid_*` and attachment offsets (silencer, grenade launcher, scopes, `Nicon_layer` layers) with a preview; "Save to ltx" writes the changed values to the unpacked gamedata;
 - "Tools" (with a level): camera animations `.anm` / `.ppe`, HUD animation and NPC attachment windows, running a Lua string;
-- the "Pause game" checkbox: on — opening the window in game pauses the game; inactive over the main menu (the menu holds the pause itself).
+- The "Pause the game" checkbox pauses the game while the window is open in game. The cursor, keys, search, and spawn queue keep working. The checkbox is disabled over the main menu and on older builds without `SetWorkInPause`. Those builds also skip the saved auto-pause setting.
 
 The **catalog** is built from the whole `system_ini()`: addon sections (DLTX, their own ltx) get into the list by themselves, they do not need to be registered. A section is placed into categories by rules: addon rules with `order` less than `gw_spawner.BASE_RULE_ORDER` (50000) are asked before the base game's rule. A section unknown to the base game with a game object class goes to "Other" (`item_other` or `world_other`). The catalog is rebuilt after a registry change, a language change and by the "Refresh catalog" button.
 
