@@ -13,6 +13,8 @@ See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeli
 
 2026-12-18 — Added [`CUIDialogWnd:SetWorkInPause(bool)`](../lua_api/#dialog-input-while-paused-setworkinpause) to allow input during pause. Fixed the debug spawner when the "Pause the game" checkbox is enabled.
 
+2026-12-17 — One addon can offer several [choices in a slot](../slots/#multiple-choices-from-one-addon). `addons.slots()` now reports `provider.owner`. Existing provider IDs are unchanged.
+
 2026-12-16 — Added: layout format `2` with smart terrains, installation through `[gw_level_layouts]`, the `addons.layout_smarts`, `layout_smart`, `layout_smart_object` API, `simulation/props/<smart_name>` props snapshots, and preview rules without smart terrains.
 
 2026-12-15 — Fixed: isolated control contexts, input release on tab changes and hiding, screen recreation, list scaling, the default `scroll_view` template, and the split between `suspend` and `release` for a cached window. Options correctly roll back changes and refresh native token combos on reopening.
