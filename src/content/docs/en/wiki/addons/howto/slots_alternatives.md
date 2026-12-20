@@ -122,7 +122,10 @@ Take a slot from the base game catalog and put the changed XML, scripts and text
 | `ui.pda`, `ui.pda_map`, `ui.pda_tasks`, `ui.pda_war` | the PDA, its map, quests and journal, faction war (live) |
 | `ui.hud`, `ui.minimap`, `ui.crosshair`, `ui.scopes`, `ui.messages` | the HUD, the HUD minimap (`zone_map.xml`), the crosshair, optics, messages (live) |
 | `ui.inventory`, `ui.talk`, `ui.upgrade`, `ui.statistic`, `ui.icons` | inventory and trading, dialogs, upgrades, statistics, icon atlases (live) |
-| `ui.loading_screen`, `ui.menu_music`, `audio.music` | the loading screen, menu and game music |
+| `ui.background` | [Shared menu background](../../slots/#shared-menu-background) |
+| `ui.theme` | [gw_ui interface theme](../../slots/#gw_ui-interface-theme) |
+| `ui.loading_screen` | [Layered loading screen](../../slots/#layered-loading-screen) |
+| `ui.menu_music`, `audio.music` | menu and game music |
 | `ui.cursor` | the cursor (live) |
 | `ui.fonts`, `ui.intro` | fonts, the intro - the choice takes effect **after a game restart** |
 

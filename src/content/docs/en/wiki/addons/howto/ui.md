@@ -309,6 +309,8 @@ More: [Settings window options](../../lua_api/#settings-window-options); a sampl
 
 ## How do I replace the main menu (or another window) entirely?
 
-Through a slot: the addon becomes a provider of `ui.main_menu` (or `ui.pda`, `ui.hud`, `ui.minimap`, `ui.inventory` ...) with a `[slot.<slot>]` section in `addon.ltx`, and its files lie in the set `slots\<slot>\gamedata\`, which is applied only while the player has chosen this variant in the settings (the "Appearance" section of the "Interface" tab). Several menu addons do not conflict this way. For small edits (moving a button, changing a background) a slot is not needed - an XMLOverride patch is enough.
+Declare a provider in `addon.ltx` with `[slot.ui.main_menu]` for a menu or the matching section for `ui.pda`, `ui.hud`, `ui.minimap` or `ui.inventory`. The game mounts `slots\<slot>\gamedata\` only while the player has that provider selected in Options → Appearance. Use [ui.background](../../slots/#shared-menu-background) to offer a shared background independently of the menu, or XMLOverride to move an individual button.
+
+To restyle elements in an existing window, add rules for them in `gw_theme.ltx`. In your own window, give the screen and controls a `theme_id` so a theme provider can target them by ID. [ui.theme slot](../../slots/#gw_ui-interface-theme), [window and element IDs](../../slots/#window-and-element-ids), [theme options](../../lua_api/#ui-kit-themes)
 
 More: [How do I make my own main menu](../slots_alternatives/#how-do-i-make-my-own-main-menu), [which slot do I take for the PDA, HUD, inventory](../slots_alternatives/#which-slot-do-i-take-for-the-pda-hud-inventory), [Slots: slot provider](../../slots/#slot-provider), [slot catalog](../../slots/#slot-catalog); a sample is `GlobalWar\addons\tests\test_slot`.

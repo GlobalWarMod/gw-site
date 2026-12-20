@@ -425,7 +425,7 @@ The settings window has two panels and the tab area (layout: `plans/options_wind
 
 `register(tab_id, desc, opts)` adds one row (`desc` is a table) or several columns of one row (an array of tables). A duplicate `"tab:id"` is refused. You can register a tab after its rows. Rows of an unregistered tab are not shown.
 
-The rows of the choice of a slot provider (the appearance) are subsections of their own, "Appearance": `appearance` (the "Interface" category), `appearance_sound` ("Sound"), `appearance_weather` ("Addons").
+The [slot pages](../slots/) are under Appearance. Their registry keys are `appearance`, `appearance_sound` and `appearance_weather`.
 
 Legacy base tabs (`video`, `controls`, `interface`, `mutants`, `weather`, `optimizations`) create their rows when the settings window is built. So the registry learns their ids only after the window is opened for the first time in this Lua state. An addon row with the row id of such a tab is rejected: right away after the window is built (`... is refused: the base tab [<tab>] has a row with this id`), and before that, at build time (`gw_options.build: the row of [<owner>] with option [<tab:id>] is left out ...`). If the tab storage already has a key with this name, `register` warns even before the build. Give your rows ids with the prefix `<addon id>_`.
 
@@ -1399,7 +1399,8 @@ A job references a patrol in `path` and an optional look path in `look`. Leave `
 
 | Job | Requirements |
 | --- | --- |
-| `generic_point`, `campfire_point`, `mob_home` | Smart terrain center |
+| `generic_point`, `mob_home` | Smart terrain center |
+| `campfire_point` | Optional `point` names a layout point for the seat. The heading `h` sets the facing direction. With no point or an occupied seat, the NPC chooses a place by a campfire linked to the smart or looks for cover. This job does not spawn a fire. |
 | `walker`, `patrol`, `surge`, `collector`, `sleep` | Patrol path. For `sleep` use one or two points |
 | `guard`, `follower` | Each `follower` needs exactly one `guard` on the same path. Two `guard` jobs on that path make the assignment ambiguous. |
 | `camper`, `sniper` | A path. The look path must differ from the main path |
@@ -1889,6 +1890,8 @@ end
 A [slot variant](../slots/#multiple-choices-from-one-addon) has a distinct `provider.id`, for example `gwd_cursors__frost`. Select it with `addons.slot_select("ui.cursor", "gwd_cursors__frost")`. The `provider.owner` field holds the addon ID (`gwd_cursors`) or `core` for a built-in provider. For older engines use `provider.owner or provider.id` for addon providers.
 
 For details about slots, see "[Slots](../slots/)".
+
+Interface slots take file sets declared in `addon.ltx`. The shared background `ui.background` uses live switching. The `ui.loading_screen` loading screen and `ui.theme` kit theme use menu switching. [Shared menu background](../slots/#shared-menu-background), [Layered loading screen](../slots/#layered-loading-screen), [gw_ui interface theme](../slots/#gw_ui-interface-theme).
 
 ```lua
 -- All slots: { [slot] = { id, name, owner, save_bound, restart, live,
@@ -3030,11 +3033,14 @@ The window must have a menu bar: `flags = {menu_bar = true}` at registration, ot
 **Not bound** (and will not be in v1): `Begin` / `End` of the window (the engine does them), the ImGui demo and metrics, reading the clipboard (`GetClipboardText`; writing is `SetClipboardText`), opening URLs, `imgui.ini` settings, docking, fonts, the global style (`GetStyle`), ImGui logging, `SetNextWindow*` (the window is already open). The frame time is `tool.dt`. Later (v2, on request from authors): custom primitives (`DrawList`), images (`Image`), table sorting, key polling.
 ## The mod's UI kit for addons (`addons.ui`)
 
-The kit of the base game (`gamedata\scripts\gw_ui\`, description — `plans/options_window/gw_ui_kit.md`) is open to addons through the facade: the field `addons.ui` gives the module `gw_ui_api.script` and is loaded at the first use. It is an **addition** to the engine UI, not a replacement: your own windows, `addons.hud_window`, `addons.mode_panel`, the old controls and XML layouts work as before.
+The base game's kit (`gamedata\scripts\gw_ui\`) is available through `addons.ui`. The facade loads `gw_ui_api.script` on first use. The addon creates the window, chooses its layout and attaches the kit controls it needs.
 
 | Field | What it is |
 |---|---|
-| `addons.ui.theme` | palette, textures, fonts, metrics, animation durations, button styles |
+| `addons.ui.theme` | the active kit theme |
+| `addons.ui.themes.core` | the built-in kit theme |
+| `addons.ui.themes.derive(parent, overrides)` | creates a theme or returns `nil, reason` |
+| `addons.ui.themes.window(opts[, parent])` | resolves a window theme without creating a screen. The default parent is the active theme |
 | `addons.ui.draw` | primitives on `CUIStatic`: `fill`, `surface`, `frame`, `line`, `image`, `text`, `crop`, `animation`, `sheen`, `panel`, `progress` |
 | `addons.ui.layout` | the scale of the screen (`fit`, `rect`) and the steps of rows and columns |
 | `addons.ui.controls` | controls, focus and keyboard: `update(owner)`, `on_keyboard(owner, dik, action[, native_keyboard])`, `suspend(owner)`, `release(owner)`, `set_active_group`, `focused`, `set_focus` |
@@ -3043,6 +3049,8 @@ The kit of the base game (`gamedata\scripts\gw_ui\`, description — `plans/opti
 | `addons.ui.kit` | the entry point of the kit (`kit.init`, `kit.controls`, `kit.theme` …) |
 | `addons.ui.init`, `.toggle`, `.track`, `.switch`, `.combo`, `.list`, `.edit`, `.button`, `.selection_card`, `.radio`, `.scroll_view` | the constructors of the kit; the first argument is the `ctx` of the screen (`screen.ctx`) |
 | `addons.ui.templates` | access to profiled `gw_ui.xml` templates: `new(profile[, xml])` |
+| `addons.ui.native.window(id[, parent])` | [Theme adapter for native controls](#styling-native-controls) |
+| `addons.ui.xml_view(screen, source_xml_or_filename)` | a mixed view over the addon's XML: the kit draws buttons/edits/panels on top of source XML nodes |
 | `addons.ui.screen(owner, opts)` | the kit screen of the addon window: the same `kit.init(opts)`, but the `owner` is filled in and the screen is remembered for the window |
 | `addons.ui.screens(owner)` | the screens of the window (a copy of the list; an empty table for a window without screens) |
 | `addons.ui.release(owner)` | releases the controls of the window (`kit.controls.release`) and forgets its screens → the number of screens let go |
@@ -3050,6 +3058,197 @@ The kit of the base game (`gamedata\scripts\gw_ui\`, description — `plans/opti
 `opts` of `screen`: `parent` (the root window of the screen — required: without it `screen` writes a line to the log and gives `nil`, there would be nothing to draw in), `popup` (the window the lists of the combos open in — the dialog of the screen, not a row), `width` / `height` (the design size of the screen) or `sx` / `sy` (the scale), `group` (the id of the group of rows for the keyboard focus), `on_change(ctrl, reason)` (a control value was changed by the player; for a list `reason = "double_click"` — the second click on the same row within 250 ms, as the double click of the engine), `absolute(ctrl)` (the place of a control in the `popup` window — only a combo needs it). The table of the caller is not changed.
 
 If a control constructor receives `on_change(ctrl, reason)`, the kit calls it instead of the screen callback. For example, the check box and track below have separate handlers.
+
+### UI kit themes
+
+Players select the active theme through the [ui.theme slot](../slots/#gw_ui-interface-theme). Treat resolved themes as read-only. `addons.ui.themes.derive(parent, overrides)` accepts a resolved theme as `parent` or `nil` to use the active theme. Maps merge by key and arrays are replaced in full. Invalid data, an unknown preset or a cycle returns `nil, reason`.
+
+`opts.theme` on screens and controls accepts a preset name from `styles` (or `"core"`), an override table with optional `extends`, or a resolved theme from `derive`. A resolved theme is applied as a whole. If a rule or `opts.theme` fails, the kit logs the error under `[ui.theme]` and keeps the current theme for that object.
+
+- `addons.ui.screen(owner, opts)` first looks up `windows[opts.theme_id]` in the active theme, then applies `opts.theme`. The result is available as `screen.theme` and passed to controls through `screen.ctx.theme`.
+- A control constructor starts with `ctx.theme` and applies `controls[kind]`, `elements[opts.theme_id]`, and `opts.theme` in order. For example, `controls.button` applies to regular kit buttons. `opts.theme_id` targets an individual control.
+- A button's `opts.style` can be a name from `button` or a table. A style table with `extends` inherits the named preset from `button`. An unknown name or a cycle falls back to `row`.
+- Explicit constructor options take precedence over supported `defaults`. For example, `defaults.size` sets the button label template and `size` in the constructor overrides it. `template.text16 = "text18"` selects another XML node when the renderer requests the `text16` template.
+- `colors.toggle_selected` sets the background of a checked `toggle` with `style="row"`. The existing Lua form `{toggle_selected={38,36,31}}` still works. Use one spelling per rule. Child rules can use either spelling.
+- `list`, `combo` and `edit` read the background color from `control.fill`, which defaults to the palette name `field`. For example, `controls={list={control={fill="selected"}}}` changes only list backgrounds. The default list border and opacity stay the same.
+- For a `track` with `style="influence"`, `influence.edge` sets the edge RGB color. `influence.top_alpha` and `influence.bottom_alpha` set the opacity of the two lines from 0 to 255.
+- `addons.ui.templates.text_template(xml, theme, name)` returns the template name to pass to `xml:InitStatic`. Supply the window XML, a resolved theme and the original key, such as `"text22"`. Both `draw:text` and `draw:font` already handle this selection. The kit includes the `templates.new(profile)` prefix when checking the replacement. If the check rejects the replacement, the kit keeps the original name and logs one `[ui.theme]` warning for that replacement.
+
+`controls` accepts `toggle`, `track`, `switch`, `radio`, `combo`, `list`, `edit`, `button`, `selection_card`, `scroll_view`, `panel`, `label` and `image`. For custom drawing, `screen.draw:scope("panel", {theme_id="details"})` returns a drawer with the corresponding rules. It shares the screen’s node cache, so use distinct node IDs. Read colors from `drawer.theme` inside the scope.
+
+```lua
+local ui = addons.ui
+local local_theme, reason = ui.themes.derive(nil, {
+  colors = {ink = {225, 239, 255}},
+  defaults = {size = "text18"},
+})
+if not local_theme then
+  utils.warn("[my_addon] %s", reason)
+  return
+end
+
+local screen = ui.screen(self, {parent = self, theme = local_theme})
+self.apply = ui.button(screen.ctx, {
+  theme_id = "my_addon_apply",
+  text = GetString("ui_mm_apply"),
+  style = {extends = "action", edge = "ink"},
+  size = "text22",
+})
+```
+
+The window theme inherits the active theme and overrides the color and label template. The button explicitly uses `text22`. Pass `file` or `xml` to the screen to choose the kit templates. Native XML controls keep their own appearance unless the window code explicitly applies kit styling.
+
+### Control states and parts
+
+`parts` sets the default appearance of a control’s parts. `states` overrides individual properties of the same parts. Both tables work in Lua and `gw_theme.ltx`. The window applies `windows[id]` followed by its local theme. Controls then apply `controls[kind]`, `elements[id]` and `opts.theme` in that order. Each rule can inherit a named style through `extends`.
+
+The kit starts with the preset’s rendering. For each property it applies `parts`, followed by active states in the order `selected → focus → hover → pressed`. The last specified value wins. Disabled controls apply `parts`, `selected` if relevant, then `disabled`. For instance, pressing a button can change just its text while keeping the hover border. Keyboard focus and mouse hover have separate rules. Without overrides, the stock animations remain in effect.
+
+| Part property | Value |
+|---|---|
+| `color` | A name from `colors` or an RGB triplet. Use `{85,150,180}` in Lua or `85,150,180` in LTX. |
+| `alpha` | Opacity from 0 to 255. Zero hides the visual while leaving the control interactive. |
+| `size` | XML template key for text. An explicit `opts.size` takes precedence over the `caption` size. |
+| `texture` | A name from `texture` for images and textured fills. Inventory grid icons retain their in-game source. |
+
+Set a property to `false` to clear an inherited override and restore the painter’s value. `button:SetTextColor(argb)` pins the final caption color across states and repaints. `button:ResetTextColor()` and `button:SetTextColor(nil)` immediately restore the current state's color. Explicit color, size and opacity in `xml_view:label` also take precedence.
+
+```lua
+local ui = addons.ui
+local button = ui.button(screen.ctx, {
+  theme_id = "apply",
+  style = {extends = "row", caption = "ink"},
+  text = GetString("ui_mm_apply"),
+  theme = {
+    parts = {caption = {color = "gold"}},
+    states = {
+      focus = {frame = {color = "bronze", alpha = 255}},
+      hover = {caption = {color = "white"}},
+      pressed = {caption = {color = {85,150,180}}},
+      disabled = {caption = {color = "muted", alpha = 160}},
+    },
+  },
+})
+```
+
+| Kind | Parts and states |
+|---|---|
+| `button`, `selection_card` | `bg`, `frame`, `caption` and, where supported by the preset, `glow`, `inner`, `secondary`. Cards also use `icon`, `icon_bg`, `icon_frame`, `subtitle`, `mark`. `selected` follows `SetSelected` and `pressed` lasts for the press pulse. |
+| `toggle` | `box`, `box_on`, `box_frame`, `mark`, `glow`. Rows also use `bg`, `frame`, `caption`, `state`. `selected` means checked. |
+| `track`, `switch` | Depending on the profile, `bar`, `bar_fill`, `bar_frame`, `thumb`, `thumb_frame`, `tick`, `glow`, `switch_glow`, `caption`. Dragging sets `pressed`. A switch in the on position uses `selected`. |
+| `radio`, `radio_item` | `ring`, `inner`, `dot`, `caption`. Selection, hover and disabled states apply to individual options. Use `items[i].theme_id` for a specific option. |
+| `combo`, `popup`, `combo_row` | The field uses `bg`, `frame`, `glow`, `caption`, `arrow`. An open combo uses `selected`. Its `popup` uses `bg` and `frame`. Rows use `row_bg` and `caption`. Selection follows the preview position. Use `combo:AddItem(text, value, theme_id)`. |
+| `list`, `list_row` | `bg` and `frame` for the list, `row_bg`, `caption`, `detail`, `icon` for rows. Use `list:AddTextItem(text, theme_id)` or `list:SetItems(values, theme_ids)`. The ID array follows the order of the data. |
+| `edit` | `bg`, `frame`, `glow` for a field with a background. The kit tracks keyboard focus and `CaptureFocus` calls. On the new build, the nested native field supports `caption`, `caret` and `selection`, plus `bg` and `frame` in `bare` mode. |
+| `scroll_view` | `rail` and `thumb` for `Screen:scroll` indicators and combo scrollbars. `Screen:scroll` uses `template.screen_scroll`. Native scroll views support template and width. On the new build, `addons.ui.scroll_view` supports `native_scroll` parts, including `decrement` and `increment`. |
+| `panel`, `label`, `image` | A drawn panel uses `bg`, `frame`, `title`. In the XML adapter, panels use `bg` and `frame`, labels use `caption` and images use `icon`. Nested nodes inherit panel and scroll view themes through transparent containers. |
+
+For custom drawing, `screen.draw:scope("label", {theme_id="balance"}):part("caption"):text("row_3", ...)` uses `balance` for styling and `row_3` for the native node. For interactive elements call `drawer:state(selected, focus, hover, pressed, disabled):part(name)` with boolean state flags. Call `scope` once when creating the element and reuse the returned object. Rules and state combinations are cached.
+
+`Screen:choice(..., thumbnail, opts)` supports `opts.theme_id`, `opts.theme`, the parts `label`, `arrow`, `icon` and the regular button caption. `Screen:modal(..., cancel, opts)` accepts `theme_id`, `theme`, `title_id` and `close_id`. For `gallery` and `item_grid`, set the container’s `theme_id`, scroll options in `scroll` and a shared button ID in `item_theme_id`. A `theme_id` on a gallery entry or a packed grid record overrides the shared ID. Tiles have an `icon`. Grids also have `line`, `badge`, `amount`, `patch` and `condition`. When records change, the container theme supplies the starting point for the new style.
+
+For an item condition gauge, `parts.condition` styles the fill and `parts.track` styles the background. Achievement cards use `parts.progress` for the fill and the overall progress bar uses `parts.fill`. A zero value hides the fill.
+
+- `screen:paragraph(id, x, y, w, h[, font[, color]])` returns a scrollable paragraph. `paragraph:set(text)` updates the text and its height. The same `id` addresses the text (`controls.label`, part `caption`) and the scroll view (`controls.scroll_view`).
+- `screen:notice(id, width[, font[, color]])` returns an auto-height notice with input disabled. `notice:set(text, x, y[, alpha])` shows it within the screen bounds and recalculates its position when the text changes. `notice:set(nil)` hides it. The `controls.notice` and `elements.<id>` rules accept `bg`, `frame`, and `caption` parts. For both methods, `font` and `color` supply the base caption style, which `parts.caption` can override.
+
+`addons.ui.templates.load([file])` loads the kit XML. The kit checks `template` and `size` substitutions against the loaded document, including on state changes. The check sees the selected layout, included files and XMLOverride patches. On older builds, the kit looks for stock nodes in both `gw_ui.xml` and `gw_ui_16.xml` through the VFS. Check substitutions for your own XML on those builds.
+
+### Styling native controls
+
+`addons.ui.native.window(id[, parent])` returns a `Skin` adapter for a window's existing native controls. `id` selects the `windows.<id>` rule and `parent` supplies the parent theme. The active theme is the default.
+
+`addons.ui.native.pda_tab(id)` creates the same adapter with `pda` as its parent theme. A scripted tab can use it before attaching to the PDA window.
+
+| Call | Effect |
+|---|---|
+| `skin:bind(node, id[, kind[, part[, role[, opts]]]])` | Applies a theme after normal initialization of a supported control. `id` targets `elements.<id>`. Set `opts.theme_id` to override the key and `opts.theme` to add local rules. `role` supplies a fallback palette color name for the specified part. |
+| `skin:select(node, selected)` | Passes the logical `selected` state to a bound control. |
+| `skin:unbind(node)` | Removes the local style. Call it before reusing a control with different data. |
+
+The default kind is `native_label` with the `caption` part. When `part` is omitted, `native_button` styles `caption` and `bg`, `native_static` styles `bg`, and `native_frame` and `native_frame_line` style `frame`. For a decorative image, specify `icon`. Theme opacity multiplies the control's current opacity. A missing value leaves the original XML styling in effect.
+
+Binding is available on `CUIStatic` (including `CUI3tButton`), `CUIFrameWindow`, `CUIFrameLineWnd` and [compound controls](../slots/#styling-compound-native-controls). For a compound control, `skin:bind(node, id, kind)` applies all supported parts. For example, `skin:bind(edit, "search", "native_edit")` takes the search field's rules from `elements.search`. Bind combo boxes, tabs and spin boxes through their outer control.
+
+The engine tracks focus, hover, button presses and disabled controls. The `disabled` state suppresses `focus`, `hover` and `pressed` while preserving `selected`.
+
+These three methods require the new build and return `false` if the corresponding export is unavailable or `node` is omitted. `bind` returns the result of applying the style. `select` and `unbind` return `true` when they call the export.
+
+| Engine export | Effect |
+|---|---|
+| `SetUIThemeStyle(node, rows)` | Applies a local style and returns a `bool`. `rows` uses the internal format prepared by `skin:bind`. |
+| `ClearUIThemeStyle(node)` | Removes the local style. |
+| `SetUIThemeSelected(node, selected)` | Sets the `selected` state on the theme binding. |
+| `TraceUITheme(node)` | Logs the provider, generation, key, part, state mask and style source under `[ui.theme]`. |
+| `box:SetThemeId(id)` | Selects the `windows.message_box.windows.<id>` context for `CUIMessageBox` and `CUIMessageBoxEx`. An empty string restores the context named after the XML preset. |
+| `box:TraceTheme()` | Logs the system dialog's style and its bound controls under `[ui.theme]`. |
+| `edit:HasInputFocus()` | Returns `true` when the field has captured input. Available on `CUICustomEdit`, its subclasses and `CUIMultiLineEdit`. |
+| `edit:GetCaretColor()`, `edit:SetCaretColor(argb)`, `edit:GetSelectionColor()`, `edit:SetSelectionColor(argb)` | Available on the same controls. The `Get*` methods return the themed caret and selection background colors. The `Set*` methods set the base colors. |
+| `edit:GetTextColor()`, `edit:SetTextColor(argb)` | Read and set the base text color. Also available on `CUICustomEdit` and its subclasses. |
+| `view:SetScrollBarVisible(visible)` | Toggles scrollbar drawing on `CUIScrollView`. Wheel scrolling continues to work. |
+| `view:SetScrollBarWidth(width)` | Sets the explicit width of a regular `CUIScrollView` scrollbar. Takes precedence over the theme, with a minimum of 1. |
+| `bar:SetThemeColorsAllowed(allowed)` | Allows the theme to change fill color and opacity on `CUIProgressBar`. Permission is off by default. Set `theme_colors="1"` on an XML indicator to enable it. |
+
+For nested native kit controls, `controls.native_edit` or `controls.native_scroll` applies first, followed by `controls.edit` or `controls.scroll_view`, `elements.<theme_id>` and `opts.theme`. An explicit `opts.bar_width` takes precedence when calculating scrollbar width.
+
+Pass `"$game"` as the `role` when a label's RGB conveys game state. For example, `skin:bind(label, "status", "native_label", "caption", "$game")` preserves RGB and allows font and opacity changes. To bind a native HUD bar, call `skin:bind(bar, "capture", "native_progress")`. The window code controls the bar's value and must opt in to fill color overrides.
+
+Call `skin:unbind(node)` to clear the local style from a control. The shared rule for its native type can then apply again. To restore the base theme for the entire slot, run `slot_select ui.theme core` in the main menu. [Native key catalog](../slots/#native-key-catalog) · [Theme compatibility](../slots/#theme-compatibility)
+
+The slot reference lists LTX keys. [Styling system dialogs](../slots/#styling-system-dialogs), [styling conversations, the Faction Editor, the PDA and the map](../slots/#styling-conversations-the-faction-editor-the-pda-and-the-map), [styling inventory, trade, and looting](../slots/#styling-inventory-trade-and-looting), [styling the HUD, minimap, and messages](../slots/#styling-the-hud-minimap-and-messages)
+
+### UI resource checks
+
+These exports are available in the new engine build. Check for the method or function before calling it, for example `xml.HasTextTemplate ~= nil` or `IsUITextureValid ~= nil`.
+
+| Call | Result |
+|---|---|
+| `xml:HasNode(path[, index])` | Returns `true` if the loaded `CScriptXmlInit` contains the element. The search starts at the current local root or the document root. |
+| `xml:HasTextTemplate(path[, index])` | Also checks for a direct `text` child whose `font` attribute names an available font. |
+| `IsUITextureValid(name, kind)` | Checks the resource without creating a control or shader and returns a `bool`. The call itself is silent. |
+| `wnd:TrySetThemeTexture(name)` | Checks and replaces the texture on a `CUIFrameWindow`, `CUIFrameLineWnd` or `CUI3tButton`. Call it after normal control initialization. The method selects the resource kind based on the type, orientation and background mode. It returns `false` and keeps the old texture when the check rejects a resource. A successful replacement preserves the button's current background state. |
+
+XML queries take a colon-delimited path of 1 to 199 bytes with no empty segments or NUL bytes. The index applies to the first path segment. It takes an integer from 0 to 4294967295 and defaults to 0. The queries return `false` before `ParseFile`, for invalid arguments and for missing nodes. The local root is preserved. Before calling `Init*`, account for its own requirements for child nodes and the length of paths with suffixes.
+
+Use texture names up to 199 bytes long. The `"image"` kind takes an atlas entry ID or a DDS path relative to `textures` without the extension. Composite resources require an atlas entry for each part.
+
+| `kind` | What the check requires |
+|---|---|
+| `"frame"` | Nine parts `_lt/_t/_rt/_l/_back/_r/_lb/_b/_rb` in one atlas with compatible dimensions. |
+| `"frame_line"`, `"frame_line_vertical"` | Parts `_b/_back/_e` of equal height for horizontal frames or equal width for vertical frames. |
+| `"button"` | Four equally sized states `_e/_d/_t/_h`. |
+| `"button_line"`, `"button_line_vertical"` | A line frame for each of the four states, with matching dimensions for corresponding parts. |
+
+The check verifies the DDS header, the data size for all declared mip levels and the atlas rectangle bounds. It accepts single 2D textures up to 16384 × 16384, including common BC1–BC7, RGBA8 and BGRA8 variants and legacy 8-bit alpha and luminance formats. It rejects cubes, arrays and unknown formats. Full decoding happens when the texture loads. Check resources when preparing a theme or creating a window, outside per-frame drawing. Call `TrySetThemeTexture` explicitly on the control you want to update.
+
+### XML view over an addon's XML
+
+`addons.ui.xml_view(screen, source_xml_or_filename) -> view` creates a wrapper over an addon's XML: `source_xml_or_filename` is either an already parsed `CScriptXmlInit` or a filename from `configs\ui\`. This view does not rescale the source XML again: its coordinates and sizes stay the usual 1024×768 UI units.
+
+`panel`, `label`, `image`, `scroll`, `button` and `edit` accept `theme_id` and `theme`. The element ID defaults to `path`. In `screen.draw:panel(id, ...)` the default element ID is `id`.
+
+The source XML supplies geometry and text. A label uses its XML font until the theme or `opts.size` supplies a size. XML sets the alignment, and `opts.complex` can change the wrapping mode. XML provides the edit's text properties and input limits. Buttons use kit fonts and alignment (`opts.size`, `opts.caption_layout`). `container` / `panel` / `label` / `image` / `scroll` stay native nodes, while `button` and `edit` return kit controls.
+
+- `view:container(path, parent)` — a native container from an XML node; clears the node's text and texture.
+- `view:panel(path, parent[, opts])` — a container with kit-drawn fill and frame. Set `color`, `alpha`, `frame_color` or `frame_alpha` in `opts`.
+- `view:label(path, parent[, opts])` — a native caption from XML. `opts.color_role` names a color in the resolved element palette, such as `"gold"` or `"muted"`. A missing or unknown role falls back to `ink`. `parts.caption` can replace that color. Explicit `opts.color` and `opts.alpha` take precedence when creating the label. The method also accepts `opts.size` and `opts.complex`.
+- `view:label_color(node[, role[, selected[, disabled]]])` computes ARGB from the node's saved theme, the `caption` part, and the supplied states. Pass the role again when updating a row. The method returns a color for `SetTextColor` or `nil` if the view has no saved theme for that node.
+- `view:image(path, parent[, opts])` — a native static image with input disabled. Set the tint through `opts.color` and `opts.alpha`.
+- `view:scroll(path, parent[, opts])` — a native `CUIScrollView`. The caller handles clipping, `AddWindow`, and ownership of the contents. Use `opts.bar_width` to set the scrollbar width.
+- `view:button(path, parent[, opts])` — a kit button on a native XML root node. Position, size, and root come from XML; the remaining `opts` fields are forwarded to `addons.ui.button`.
+- `view:edit(path, parent[, opts])` — a kit edit on a source XML node. The source template must be textureless: the kit draws the background. The field keeps the native text properties and `max_symb_count` from the source XML; the remaining `opts` fields are forwarded to `addons.ui.edit`.
+
+When calling `addons.ui.button` or `addons.ui.edit` directly, `opts.root` can supply a native node already attached to its parent. For an edit, `opts.editor_xml` supplies the XML for `opts.template`; its root and decoration still use the kit. The caller retains ownership of supplied native windows.
+
+When reusing a row, pass its current states and role to `label_color`.
+
+```lua
+local label = view:label("row:caption", parent, {theme_id = "item_name", color_role = "muted"})
+-- In the row update handler, selected and disabled come from the current entry.
+label:TextControl():SetTextColor(view:label_color(label, "muted", selected, disabled))
+```
+
+For this example, set the selected row's color in `[elements.item_name.states.selected.caption]`. To scope the rule to one window, add the prefix `windows.<window theme_id>.`. [Window and element IDs](../slots/#window-and-element-ids)
 
 ### Minimal example
 
@@ -3062,7 +3261,7 @@ function wnd:Setup()
     return                                   -- no window was given: a line in the log, no screen
   end
   local ctx = self.screen.ctx
-  self.screen.draw:fill(48, 121, 735, 943, addons.ui.theme.card, 255, self.base)
+  self.screen.draw:fill(48, 121, 735, 943, self.screen.theme.card, 255, self.base)
   self.box = addons.ui.toggle(ctx, {x = 48, y = 150, value = true,
     on_change = function(me) self.enabled = me:GetCheck() end})
   self.bar = addons.ui.track(ctx, {x = 48, y = 190, w = 259, h = 16, min = 0, max = 10, value = 4,
@@ -3088,6 +3287,8 @@ end
 ```
 
 Styles of the slider `addons.ui.track`: without `style` — the bar of the options window, `style = "ticked"` — with a mark under every stop, `style = "segments"` — a segmented gauge (a row of cells filled up to the value and a wide thumb), `style = "toggle"` (or `addons.ui.switch`) — a switch of two values. With `style = "segments"` there are `accent` — the color of the fill and of the thumb (an RGB triplet, e.g. `theme.channel_r`; `theme.control.bar_fill` by default) and `segments` — the number of cells (`theme.metrics.segment_count`, 25 by default).
+
+When `addons.ui.track` omits `style`, the theme can choose the appearance through `controls.track.defaults.style`. Only the window author can request the two-value interaction through `style = "toggle"` or `addons.ui.switch`. A regular slider keeps its numeric step and drag behavior.
 
 Styles of the check box `addons.ui.toggle`: without `style` — a usual check box (a square), `style = "row"` — the check box as a row button (as the toggles of the last stand window): the whole given width is a button with a plate and a frame, the box with its mark on the left, `text` is the caption next to the box and on the right there is the state text (`on_text` / `off_text`, the strings `ui_mm_option_on` / `ui_mm_option_off` by default). `GetCheck` / `SetCheck` / `activate` are the same for both styles; the height of the row button is `theme.metrics.toggle_row_height`, its default width is `theme.metrics.toggle_row_width` (260).
 
@@ -3126,7 +3327,7 @@ Without `ctx.absolute`, a combo uses the absolute rectangles of its field and `p
 
 ### Limits
 
-- **The kit does not create windows.** The addon creates, shows and closes its window (`CUIDialogWndEx` / `CUIScriptWnd`) as before: `addons.ui.screen` only parses the layout of the kit (`configs\ui\gw_ui.xml`) and counts the scale. The addon still reads its own XML layout with `CScriptXmlInit():ParseFile` and takes a ready empty window from `addons.hud_window`.
+- **The kit does not create windows, but it may build on your XML.** The addon still creates, shows, and closes its window (`CUIDialogWndEx` / `CUIScriptWnd`). `addons.ui.screen` gives the kit screen and scale, and the addon's XML may be used either natively or as a source for `addons.ui.xml_view(...)`.
 - **`suspend` and `release` differ.** If a window is only hidden but kept alive (a cached tab, a mode service window), call `controls.suspend(owner)`. `addons.ui.release(owner)` is required on the final close and in `on_unload`: without it, focus state and open popups remain in the kit.
 - **Engine tabs and `radio` differ.** `addons.ui.radio` draws a choice group using the kit; the engine `CUITabControl` remains a separate control.
 - **Lists support the mouse wheel and keyboard.** `list` uses a wheel catcher; arrow keys also move selection. A `list` does not draw its own visible scroll bar.
@@ -6058,18 +6259,19 @@ end
 
 ## Mode panel (`addons.mode_panel()`)
 
-An addon's mode panel on the HUD: an engine window (`CUIScriptWnd`) built from the addon's XML. While the player holds the mode key (usually **Alt**), a cursor appears over the game: the game is **not paused**, the camera stands still, and the left mouse button presses the panel buttons instead of shooting. Release it — the cursor goes away, and the panel stays on screen. Out of the box: virtual lists with search and categories, a model picture, input fields. The same calls are used by "Base Building" (`gwd_base_building`) and the layout editor `gwd_level_editor`. The implementation is `gamedata\scripts\gw_mode_panel.script` (the full `spec` description is in its header), the facade is `addons.mode_panel()` in `addons.script`, the strings are `configs\text\{rus,eng}\st_gw_mode_panel.xml`.
+An addon's mode panel on the HUD: an engine window (`CUIScriptWnd`) built from the addon's XML. By default the service builds it with native controls, as before. With `spec.ui = true`, that same XML becomes the source for `addons.ui.xml_view`: the frame, buttons, and edits may use the kit, while `wnd.xml` and the old XML-only path stay compatible. While the player holds the mode key (usually **Alt**), a cursor appears over the game: the game is **not paused**, the camera stands still, and the left mouse button presses the panel buttons instead of shooting. Release it — the cursor goes away, and the panel stays on screen. Out of the box: virtual lists with search and categories, a model picture, input fields. The same calls are used by "Base Building" (`gwd_base_building`) and the layout editor `gwd_level_editor`. The implementation is `gamedata\scripts\gw_mode_panel.script` (the full `spec` description is in its header), the facade is `addons.mode_panel()` in `addons.script`, the strings are `configs\text\{rus,eng}\st_gw_mode_panel.xml`.
 
 `addons.mode_panel()` returns the module `gw_mode_panel`: `local P = addons.mode_panel()`. It is a pair to the section "[Cursor over the game without pause: AllowMovement](#cursor-over-the-game-without-pause-allowmovement)": there the cursor is on bare engine calls, here is a ready wrapper (key holding, a lost release, text input, lists).
 
 ### How it works
 
 - **One window per panel `id`.** `spec.build` is called once per Lua state, and the window is kept; a repeated entry shows the same window, and list rows are not created again.
+- **XML supplies the layout.** `wnd.xml` holds the parsed `spec.xml`. With `spec.ui = true`, the service creates a themed kit screen in `wnd.ui` and wraps the XML in `wnd.view`. The view uses the XML's 1024×768 UI coordinates.
 - **A cursor without pause.** Normally the window is only drawn by the HUD (`AddDialogToRender`, it takes no input). While the cursor is shown, it is the game's input receiver (`ShowDialog(false)`): the mouse moves the cursor, not the camera, and clicks and the wheel go to the window. When the key is released — `HideDialog`, drawing only again.
-- **Mode keys work with the cursor too:** the window passes them to the mode through `spec.on_key(dik)`; the mouse buttons stay with the panel.
+- **Mode keys and Alt stay with the service.** The service itself keeps cursor show/hide, a lost release, the mouse, and text mode. The window forwards only ordinary mode keys into `spec.on_key(dik)` when no text input is in progress; mouse buttons stay with the panel.
 - **Walking with the cursor** — only on an engine build with the `AllowMovement` change; otherwise the actor stands while the cursor is shown.
 - **A lost release** (Alt + Tab, the console): `update()` hides the cursor if there is no `on_key_hold` for 3 frames in a row (and at least 150 ms). While the left button is held (dragging a list slider), the cursor goes away after it is released.
-- **Text input.** A click on a panel field starts input: the window stays the input receiver even without the cursor key, and every key is text (`P.is_typing()` — `true`, the mode does not take its keys). Enter or a click elsewhere — `EDIT_TEXT_COMMIT`, Esc — the previous text returns.
+- **Text input.** A click on a panel field starts input: the window stays the input receiver even without the cursor key, and every key is text (`P.is_typing()` — `true`, the mode does not take its keys). Enter or a click elsewhere — `EDIT_TEXT_COMMIT`, Esc — the previous text returns. This Enter/Esc path is handled by the service itself, not by `spec.on_key`.
 
 ### Functions
 
@@ -6091,8 +6293,8 @@ An addon's mode panel on the HUD: an engine window (`CUIScriptWnd`) built from t
 | `P.set_text(wnd, st, text)`, `P.set_color(wnd, st, name)` | — | change the text and color of a static, only if they changed |
 | `P.set_icon(st, sec, x, y, w, h)` | `bool` | the section's inventory icon in a static (the shape is kept); no icon — the static is hidden, `false` |
 | `P.set_picture(st, texture, x, y, w, h)` | — | a square picture (for example, a model thumbnail) in a static |
-| `P.new_list(wnd, opts)` | a list | a virtual scrollable list (options are below) |
-| `P.new_preview(wnd, path, slot)` | a picture | a large model picture: an XML node with children `model` and `caption`, a live engine slot `level.ui_preview_live_*`; `p:set(model, caption)`, `p:clear()`. Without the engine change `level.ui_preview_*` — hidden, and lists show inventory icons |
+| `P.new_list(wnd, opts)` | a list | a virtual scrollable list (options are below). With `spec.ui = true`, the list uses `wnd.view` for the scroll, rows, captions, images, and action buttons; clipping and `AddWindow` stay native |
+| `P.new_preview(wnd, path, slot)` | a picture | a large model picture: an XML node with children `model` and `caption`, a live engine slot `level.ui_preview_live_*`; `p:set(model, caption)`, `p:clear()`. With `spec.ui = true`, the frame/model/caption are created through `wnd.view`; without the engine change `level.ui_preview_*`, the preview stays hidden and lists show inventory icons |
 | `P.bind_search(wnd, edit, on_query)` | — | binds a search field: `on_query(query)` is called 150 ms after the last text change and at once on Enter |
 | `P.query_of(text)` | string | search text → query: trimmed, lower case |
 | `P.matches(item, cat, q)` | `bool` | the item fits category `cat` (`""` / `nil` — any) and query `q` (part of `name` or `sec`) |
@@ -6103,10 +6305,12 @@ Window methods (`wnd` is the argument of `spec.build`):
 
 | Method or field | What it is |
 |---|---|
-| `wnd.xml` | `CScriptXmlInit` with the `spec.xml` file already parsed |
-| `wnd.form` | the panel root static (the `spec.node` node) |
+| `wnd.xml` | `CScriptXmlInit` with the `spec.xml` file already parsed; preserved both in the old mode and with `spec.ui = true` |
+| `wnd.ui` | the kit screen when `spec.ui = true`. `spec.theme_id` selects the window rule and defaults to the panel ID. `spec.theme` is passed as `opts.theme` |
+| `wnd.view` | `addons.ui.xml_view(wnd.ui, wnd.xml)` when `spec.ui = true`, otherwise `nil` |
+| `wnd.form` | the panel root static (the `spec.node` node): native in the old mode, or the panel from `wnd.view` with `spec.ui = true` |
 | `wnd:on(ctrl, ev, fn[, name])` | registers a control and hangs `fn` on a `ui_events.*` event |
-| `wnd:add_edit(path, parent)` | an input field by an XML node; takes focus from it together with the cursor; `parent` is `wnd.form` by default |
+| `wnd:add_edit(path, parent)` | an input field by an XML node; takes focus from it together with the cursor; `parent` is `wnd.form` by default. With `spec.ui = true`, returns a kit `edit` from `wnd.view:edit(...)`, otherwise a native `CUIEditBox` |
 
 List methods:
 
@@ -6123,6 +6327,8 @@ List methods:
 |---|---|
 | `xml` | the addon's layout file relative to `configs\\ui\\`, required |
 | `node` | the panel node in the XML (`id` by default). The node must have children `title`, `status` and `hint` |
+| `ui` | `true` — opt-in rendering through `addons.ui`: the service creates `wnd.ui` and `wnd.view`, and `wnd:add_edit`, `new_list`, `new_preview`, and nodes from `wnd.view` use the kit. Without `ui`, the old XML-only path remains |
+| `theme_id`, `theme` | optional theme options for `spec.ui = true`. See [UI kit themes](#ui-kit-themes) |
 | `build` | `function(wnd)`, required: creates the panel controls. Called once per Lua state |
 | `is_cursor_key` | `function(dik) -> bool`: this is the mode's cursor key |
 | `on_key` | `function(dik)`: a mode key pressed while the cursor is shown |
@@ -6159,8 +6365,9 @@ The list is "virtual": it holds all the items that passed the filter, but create
     <title  x="8" y="6"   width="284" height="20"/>
     <status x="8" y="440" width="284" height="34"/>
     <hint   x="8" y="476" width="284" height="18"/>
-    <search x="8" y="30"  width="284" height="22"/>   <!-- an input field: add_edit("my_mode_panel:search") -->
-    <list   x="8" y="58"  width="284" height="370"/>  <!-- a scrollable list: opts.scroll -->
+    <search x="8" y="30"  width="284" height="22"/>   <!-- a textureless source node: add_edit("my_mode_panel:search") -->
+    <list   x="8" y="58"  width="284" height="344"/>  <!-- a scrollable list: opts.scroll -->
+    <apply  x="8" y="408" width="284" height="24"/>   <!-- a button for wnd.view:button -->
   </my_mode_panel>
   <!-- the list row template: a button and children mark / name / note (simplified: full templates with textures are in ui_gwd_level_editor_panel.xml) -->
   <my_mode_row x="0" y="0" width="276" height="22">
@@ -6183,6 +6390,15 @@ local list = nil       -- the panel list; created by build
 local function build(wnd)
   -- add_edit remembers the field and takes focus from it when the cursor goes away
   local search = wnd:add_edit("my_mode_panel:search")
+  if wnd.view then
+    local apply = wnd.view:button("my_mode_panel:apply", wnd.form, {
+      text = GetString("ui_mm_apply"),
+      style = "action",
+    })
+    wnd:on(apply, ui_events.BUTTON_CLICKED, function()
+      P.set_status(wnd, GetString("ui_mm_apply"), true)
+    end)
+  end
   list = P.new_list(wnd, {
     scroll = "my_mode_panel:list",    -- the XML node of the scrollable list
     row = "my_mode_row",              -- the row template
@@ -6220,6 +6436,7 @@ local function start()
   active = P.open("my_mode_panel", {
     xml = "ui_my_mode_panel.xml",
     node = "my_mode_panel",
+    ui = true,                        -- optional: the old spec without ui still works
     build = build,
     is_cursor_key = is_cursor_key,
     on_key = function(dik)            -- a mode key with the cursor (mouse buttons do not come here)
@@ -6268,8 +6485,9 @@ What matters:
 - **`update()` — in every frame of the mode.** Without it the cursor can get "stuck" after a lost key release.
 - **`owns(mir)` — in the "mode continues" check.** While the cursor is shown, `level.main_input_receiver()` is not `nil` (it is the panel window); without `owns` the mode takes it for a foreign window and closes at the first cursor show.
 - **`destroy(id)` — in `on_unload`.** Windows and list rows live until the end of the Lua state; `addon_reload` removes them by `owner` itself.
+- **`spec.ui = true` is optional.** The old spec without `ui` stays compatible; `ui = true` is needed when you want the frame, buttons, and edits through `addons.ui` on top of that same XML.
 - **All text — by string ids.** Cursor hints are taken from the shared `st_gw_mode_panel_hint_*`; for your own titles, labels and hints create ids and translations in `text\rus` and `text\eng`.
-- **Colors** are the table `P.COLORS` (`row`, `dim`, `sel`, `ok`, `bad`, `force`): their names are accepted by `P.set_color` and by `color` in `P.set_status`. A list item with `dim = true` is drawn muted ("unavailable").
+- **Colors** come from `P.COLORS` (`row`, `dim`, `sel`, `ok`, `bad`, `force`). `P.set_color` and the `color` argument of `P.set_status` accept those names. With `spec.ui = true`, they map to the theme colors `ink`, `muted`, `gold`, `green`, `red`, and `light`, respectively. A label from `wnd.view` uses its own `caption` rules, with `sel` and `dim` activating `selected` and `disabled`. A list item with `dim = true` is drawn muted ("unavailable"). [XML view labels](#xml-view-over-an-addons-xml)
 - **The service handles text input itself:** while input is in progress, `spec.on_key` is not called (Esc cancels the input, everything else is the field text). `P.is_typing()` is needed only if the mode itself reads keys bypassing `on_key`.
 - **The log** is `utils.debug` with the prefix `[mode_panel]`: `panel my_mode_panel: built for my_mode`, `panel: typing into a field`.
 

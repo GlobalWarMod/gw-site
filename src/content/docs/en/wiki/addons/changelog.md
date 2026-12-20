@@ -11,6 +11,20 @@ The versioning policy and a list of changes that matter to an addon author. **Th
 
 See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeline/)", "[How-to and FAQ](../howto/)", "[Addons](../)".
 
+2026-12-19 — Added the [native theme key catalog](../slots/#native-key-catalog), the [build compatibility table](../slots/#theme-compatibility), and [examples of targeted styling and restoring the base theme](../slots/#targeted-styling-and-returning-to-core).
+
+2026-12-19 — The new build adds theme support for [inventory, trade, upgrades, looting, and exchange](../slots/#styling-inventory-trade-and-looting) and for the [HUD, minimap, messages, capture bars, and enemy health bar](../slots/#styling-the-hud-minimap-and-messages). Themes style backgrounds, labels, and supported bars while respecting in-game colors and effects.
+
+2026-12-19 — The new build extends styling for menus, saves and system dialogs. It adds theme keys for [conversations, hints, Faction Editor model grids, the PDA and the map](../slots/#styling-conversations-the-faction-editor-the-pda-and-the-map). Kit input fields and scrollbars apply native styles, and scripted PDA tabs inherit the PDA theme.
+
+2026-12-19 — Added styling for [native input fields, lists, tabs, scrollbars and indicators](../slots/#styling-compound-native-controls). Lua can query captured input, read and set caret and selection colors, and call `CUIScrollView:SetScrollBarVisible` and `CUIProgressBar:SetThemeColorsAllowed`.
+
+2026-12-19 — The new build supports [system dialog themes](../slots/#styling-system-dialogs) and [binding native controls from Lua](../lua_api/#styling-native-controls). Themes supply colors, fonts and textures for supported controls. The `test_ui_theme_native` command opens an example and logs the applied rules.
+
+2026-12-19 — The new build adds [UI resource checks](../lua_api/#ui-resource-checks) through `HasNode`, `HasTextTemplate`, `IsUITextureValid` and `TrySetThemeTexture`. The kit checks templates against the loaded XML and keeps the remaining theme properties when it rejects an image substitution.
+
+2026-12-18 — A [layout smart terrain](../lua_api/#layout-smart-terrains-smart) can use `point` to set the seat and facing direction for a `campfire_point` job. Leave it empty for automatic placement.
+
 2026-12-18 — Added [`CUIDialogWnd:SetWorkInPause(bool)`](../lua_api/#dialog-input-while-paused-setworkinpause) to allow input during pause. Fixed the debug spawner when the "Pause the game" checkbox is enabled.
 
 2026-12-17 — One addon can offer several [choices in a slot](../slots/#multiple-choices-from-one-addon). `addons.slots()` now reports `provider.owner`. Existing provider IDs are unchanged.
@@ -19,7 +33,7 @@ See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeli
 
 2026-12-15 — Fixed: isolated control contexts, input release on tab changes and hiding, screen recreation, list scaling, the default `scroll_view` template, and the split between `suspend` and `release` for a cached window. Options correctly roll back changes and refresh native token combos on reopening.
 
-2026-12-15 — Added: `addons.ui.templates`, `scroll_view`, the `influence` slider profile, native editor options, shared mode drawing primitives. Fixed: showing decorations again keeps input disabled; percentage commit callbacks are registered once.
+2026-12-15 — Added: `addons.ui.xml_view`, `addons.ui.templates`, `scroll_view`, the `influence` slider profile, native editor options, `spec.ui=true` for `addons.mode_panel`, and shared mode drawing primitives. Fixed: showing decorations again keeps input disabled; percentage commit callbacks are registered once.
 
 ## Versioning policy
 
@@ -64,6 +78,14 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 
 Only what an addon author sees.
 
+- Added the live [`ui.background`](../slots/#shared-menu-background) slot for the shared background of the menu, pause screen and standard sections.
+- Added the [`ui.theme` slot](../slots/#gw_ui-interface-theme) and [UI kit themes](../lua_api/#ui-kit-themes) with presets for windows and controls.
+- `ui.theme` supports [control states and parts](../lua_api/#control-states-and-parts). List rows, combo entries and tiles can have individual style IDs. `ResetTextColor()` restores the themed button color.
+- `ui.theme` now supports checked row colors and `influence` track edges. Lists follow `control.fill`. If a replacement font is missing in a built-in profile, `gw_ui` keeps the original template.
+- The theme now covers elements in the main menu, faction editor, Options, game modes, PDA, and other windows. [Window and element IDs](../slots/#window-and-element-ids)
+- `xml_view:label` accepts `color_role`. `xml_view:label_color` returns the caption color for the row's current state. [XML view over an addon's XML](../lua_api/#xml-view-over-an-addons-xml)
+- Added `gw_loading_screen.xml` to [`ui.loading_screen`](../slots/#layered-loading-screen) with layers, progress, a ready prompt and music.
+
 ### 2026-12-16 — layout smart terrains
 
 - Added: layout format `2` with smart terrains `[smart@<level>@<name>]`, jobs `[job@<level>@<smart>@<name>]` / `[job@<level>@<smart>@<name>.params]`, and services `[service@...]`. Old `format = 1` is still read as before. Added 20 built-in jobs, external logic, six service roles and a trade profile picker.
@@ -76,6 +98,11 @@ Only what an addon author sees.
 
 - Added: documentation for the existing `level.command_*` camera, input and NPC selection functions, `level.evolution_*` body control and feedback functions, and `saved_game_dossier_info` save metadata reader. Covers types, limits, lifecycle and consuming pending events: [command mode](../lua_api/#engine-command-mode-levelcommand_), [Evolution](../lua_api/#engine-body-control-in-evolution-levelevolution_), [dossier](../lua_api/#engine-save-dossier-saved_game_dossier_info).
 
+### 2026-12-15 — `addons.ui.xml_view`, `controls.suspend`, and kit mode-panel rendering
+
+- Added: `addons.ui.xml_view(screen, source_xml_or_filename)` — a mixed view over an addon's XML. `container`, `panel`, `label`, `image`, and `scroll` stay native, while `button` and `edit` use kit controls on XML geometry. The source XML keeps the size, text, font, `align`, `complex`, and edit limits; `xml_view` does not apply extra screen scaling, and the source edit template must be textureless.
+- Added: `addons.ui.controls.suspend(owner)` for a cached window. It clears focus/capture/popup/drag/hover but keeps registrations and the controls themselves for the next show. `release(owner)` remains the final close.
+- Added: opt-in `spec.ui = true` in `addons.mode_panel`. `build(wnd)` receives `wnd.ui` and `wnd.view`, `wnd.xml` is preserved, and `wnd:add_edit`, `new_list`, `new_preview`, and nodes from `wnd.view` use the same kit. The old spec without `ui` stays compatible.
 
 ### 2026-12-15 — kit: Meatgrinder footer buttons
 

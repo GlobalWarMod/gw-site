@@ -122,7 +122,10 @@ name = st_my_weather_name
 | `ui.pda`, `ui.pda_map`, `ui.pda_tasks`, `ui.pda_war` | ПДА, его карта, задания и журнал, война группировок (живые) |
 | `ui.hud`, `ui.minimap`, `ui.crosshair`, `ui.scopes`, `ui.messages` | HUD, мини-карта HUD (`zone_map.xml`), прицел, оптика, сообщения (живые) |
 | `ui.inventory`, `ui.talk`, `ui.upgrade`, `ui.statistic`, `ui.icons` | инвентарь и торговля, диалоги, апгрейды, статистика, атласы иконок (живые) |
-| `ui.loading_screen`, `ui.menu_music`, `audio.music` | экран загрузки, музыка меню и игры |
+| `ui.background` | [Общая подложка меню](../../slots/#общая-подложка-меню) |
+| `ui.theme` | [Тема интерфейса gw_ui](../../slots/#тема-интерфейса-gw_ui) |
+| `ui.loading_screen` | [Экран загрузки из слоёв](../../slots/#экран-загрузки-из-слоёв) |
+| `ui.menu_music`, `audio.music` | музыка меню и игры |
 | `ui.cursor` | курсор (живой) |
 | `ui.fonts`, `ui.intro` | шрифты, интро — выбор действует **после перезапуска** игры |
 

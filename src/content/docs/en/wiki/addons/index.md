@@ -116,6 +116,8 @@ xrEngine.exe -addon_dir "C:\Games\stalker\GW\GlobalWar\addons\tests"
 | `test_lua_errors` | an error in `on_load` does not affect the other addons |
 | `test_reload` | console `addon_reload <id>` and `on_unload`: removing registrations, unloading and loading modules, carrying game data over via `save_state` / `load_state`, an error in `on_load` during reload |
 | `test_slot` | provider of the `ui.main_menu` slot and its `on_slot_active` |
+| `test_loading_screen` | [Layered loading screen](slots/#layered-loading-screen) with progress and a pulsing prompt |
+| `test_ui_theme` | a global theme with rules for individual windows and controls. [gw_ui interface theme](slots/#gw_ui-interface-theme) |
 | `test_lua_errors_slot` | the addon's own slot (`[slots_declare]`) and an error in `on_slot_active` |
 | `test_weather` | provider of the `world.weather` slot, tied to the save |
 | `test_alias` | `[private]` and the `@<id>` alias: an addon model with its own version of a base texture |

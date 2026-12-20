@@ -75,11 +75,13 @@ Base game slots. The engine does not check which files are in a set: it overlays
 | `world.sky` | sky and lighting | menu | |
 | `audio.ambient` | level ambient | menu | |
 | `audio.music` | music in the game | menu | |
-| `ui.main_menu` | main menu: XML, scripts, background, buttons, language flags | menu | |
+| `ui.main_menu` | main menu layout, scripts, buttons and language flags | menu | |
 | `ui.menu_music` | main menu music | menu | |
 | `ui.new_game` | new game window: categories and modes (`gw_new_game.script`, `gw_new_game.xml`, `gw_meatgrinder.xml`, `gw_survival_menu.xml`), the own-war window with the faction and sector choice (`ui_mm_faction_select.script`, `ui_mm_faction_select*.xml`) | menu | |
 | `ui.options` | settings window | menu | |
-| `ui.loading_screen` | loading screen | menu | |
+| `ui.loading_screen` | [loading screen](#layered-loading-screen) | menu | |
+| `ui.background` | [shared background for the menu, pause screen and standard sections](#shared-menu-background) | live | |
+| `ui.theme` | [gw_ui interface theme](#gw_ui-interface-theme) | menu | |
 | `ui.pda`, `ui.pda_map`, `ui.pda_tasks`, `ui.pda_war` | the PDA, its map, quests and journal, the war of factions | live | |
 | `ui.inventory`, `ui.talk`, `ui.upgrade` | inventory and trade, dialogs, upgrades | live | |
 | `ui.hud` | HUD without the minimap (`maingame.xml`, `motion_icon.xml`, etc.) | live | |
@@ -168,6 +170,373 @@ Use lowercase ASCII letters, digits and single underscores in the key. It cannot
 
 Pass the full provider ID to `addons.slot_select`. The same ID appears in `addons.slot_active`, callbacks and the saved choice. The addon owns every variant and its Lua modules. Read `provider.owner` to identify it.
 
+### Shared menu background
+
+Declare `[slot.ui.background]` with `name = st_my_background` in `addon.ltx`. Put the DDS in `slots\ui.background\gamedata\textures\ui\gw_background\canvas.dds` and add the translated name to shared `gamedata\configs\text\{rus,eng}`. Select the provider under Options → Appearance → Shared menu background or run `slot_select ui.background my_addon`, where `my_addon` is the addon ID.
+
+`gw_menu_background.script` applies the background when building windows. The DDS can be any size. The game fills the screen with a centered crop and preserves the aspect ratio. Meatgrinder and Survival draw their own scenes. Addons can cover the shared background with their own artwork. If the DDS is missing or unreadable, the window uses its default background and logs `[ui.background] … missing or invalid …` in the debug log.
+
+### Layered loading screen
+
+Declare `[slot.ui.loading_screen]` in `addon.ltx` and put the layout in `slots\ui.loading_screen\gamedata\configs\ui\gw_loading_screen.xml`. This requires an engine build that supports the file. If the file is absent, the engine reads `ui_mm_loading_screen.xml` and uses V6 or legacy. Select the provider under Appearance or run `slot_select ui.loading_screen my_addon` from the main menu.
+
+The engine draws each `layer` in declaration order in 1024×768 UI coordinates. Each layer needs a positive `width` and `height`. The first layer is a permanent background with a `texture` and no `bind`. Use a texture atlas ID or a path relative to `textures` without `.dds`. Text requires a `font`. Include at least one static text layer with `when="ready"` and a string ID translated in the active locale. Add custom captions and the provider name to shared `gamedata\configs\text\{rus,eng}`.
+
+| Attribute | Effect |
+|---|---|
+| `when` | `always` by default, `loading` before the world is ready, `ready` afterwards |
+| `bind` | `progress` changes the width of a textured bar, `percent` shows a whole percentage, `phase` shows the loading stage, and `level` shows the location name or the general loading caption. The percentage reaches 100% when the world is ready |
+| `pulse_ms`, `offset_ms` | opacity pulse period and phase offset in milliseconds. The default period is 0, with no pulse |
+| `music` | root attribute. Use a path relative to `sounds` without `.ogg`. If the attribute or file is missing, the screen plays no music of its own |
+
+```xml
+<w music="ui\gw_loading_music">
+  <layer x="0" y="0" width="1024" height="768" stretch="1">
+    <texture>ui\gw_menu\canvas</texture>
+  </layer>
+  <layer bind="percent" x="48" y="630" width="200" height="36">
+    <text font="letterica25"/>
+  </layer>
+  <layer when="ready" pulse_ms="2200" x="48" y="680" width="800" height="36">
+    <text font="letterica18">gw_loading_v6_continue</text>
+  </layer>
+</w>
+```
+
+The example uses the built-in translated prompt. If the first layer fails the background rules, `when`, `bind` or the size is invalid, a texture is missing, or a `font` or named `color` in `text` or `texture` is unknown, the engine logs `! [ui.loading_screen] …` and falls back to `ui_mm_loading_screen.xml`. It also falls back if a required font, the `progress` texture or a translated ready prompt is missing. See `GlobalWar\addons\tests\test_loading_screen` for a full example with a progress bar.
+
+### gw_ui interface theme
+
+Declare `[slot.ui.theme]` in `addon.ltx`. Put the settings in `slots\ui.theme\gamedata\configs\ui\gw_theme.ltx` and localize the provider name and description in shared `gamedata\configs\text\{rus,eng}`. Select the provider in Options → Appearance → gw_ui interface theme or run `slot_select ui.theme my_addon` from the main menu. The switch follows the `menu` rules and recreates Lua.
+
+`ui.theme` styles kit controls and configured elements in native and scripted windows. Players choose the shared background, loading screen, cursor, and menu, PDA, and HUD assets through their own [slots](#slot-catalog).
+
+The file applies a patch to the built-in theme. Dots in section names create nested tables and comma-separated values form arrays. `colors` stores RGB triplets with values from 0 to 255. `control` uses palette names or numbers for numeric fields. `texture` sets texture names, `texture_size` sets their dimensions, `metrics` and `time` set sizes and durations, and `template` names XML nodes. `button.<name>` defines a button preset and supports inheritance through `extends`.
+
+`styles` defines theme presets, `windows` selects a window theme by `theme_id`, `controls` selects it by control kind, and `elements` selects it by instance ID. `defaults` supplies options to controls that support them, such as `style` and `size` for buttons, `popup_alpha` for combos, and `padding` for edit controls. Explicit control options take precedence.
+
+```ini
+[colors]
+ink = 225, 239, 255
+toggle_selected = 44, 75, 96
+
+[control]
+caption = ink
+
+[controls.list.control]
+fill = card
+
+[influence]
+edge = 6, 14, 21
+top_alpha = 56
+bottom_alpha = 85
+
+[template]
+text16 = text18
+
+[button.ice_action]
+extends = action
+edge = ink
+
+[styles.cool.colors]
+card = 25, 42, 61
+
+[windows.my_addon_dialog]
+extends = cool
+
+[controls.combo.defaults]
+popup_alpha = 235
+
+[elements.my_addon_apply.defaults]
+style = ice_action
+```
+
+The window in this example applies the `cool` preset if its `theme_id` is `my_addon_dialog`. A button with `theme_id = "my_addon_apply"` uses `ice_action` when it has no explicit `style`. If the LTX file is missing or its data is rejected, the built-in theme stays active. The log reports the reason under `[ui.theme]`. See `GlobalWar\addons\tests\test_ui_theme` for a theme provider example. [UI kit reference](../lua_api/#ui-kit-themes)
+
+`[font]` can map `text16` to `letterica18` or another built-in kit font (`letterica16`, `letterica22`, `letterica25`). For custom fonts use `[template]` and provide the XML nodes in both aspect ratios. An explicit template takes precedence. `defaults.bar_width` sets the width of the scrollbar, and `defaults.alpha` and `defaults.frame_alpha` control panel opacity.
+
+Use `parts.<name>` for individual parts and `states.<state>.<name>` for their states. This example for the Apply button and a combo row uses `copper = 255,199,139` added to `[colors]`. See [Control states and parts](../lua_api/#control-states-and-parts).
+
+```ini
+[windows.options.elements.ui_mm_apply.states.focus.frame]
+color = copper
+alpha = 255
+
+[windows.options.elements.ui_mm_apply.states.hover.caption]
+color = white
+
+[controls.combo_row.states.hover.row_bg]
+color = selected
+alpha = 185
+```
+
+In this example, `toggle_selected` sets the checked row background, `fill = card` selects the `card` color for lists alone, and `edge` and the two alpha values control the edges of the `influence` track. You can also use a `[toggle_selected]` section with separate red, green and blue keys `1`, `2`, `3`. Supply all three channels or a single triplet in `[colors]`. Setting both forms in one rule is an error.
+
+Built-in mode profiles prefix the template name. For example, `text22 = text25` asks the `last_stand` screen for `last_stand_text25`. The new build checks the node and its font in the loaded layout, including `XMLOverride` changes and included files. If the check rejects the replacement, the screen keeps `last_stand_text22`. On older builds the stock-node check reads `gw_ui.xml` and `gw_ui_16.xml` through the VFS and requires the template in both files. It may miss nodes provided by `XMLOverride` or includes. Provide templates for both layouts.
+
+Use texture paths relative to `textures` without the `.dds` extension. On the new build the kit checks replacement images in `texture` and supported texture fields in button and card presets. It checks atlas IDs and DDS files in the mounted content. If a check fails, the kit restores the inherited value or drops the field if it has no inherited value. The remaining properties apply if the theme passes its usual validation. For example, a new preset that requires a texture must inherit one or supply a valid replacement. The kit logs one `[ui.theme]` warning for that texture name. On older builds, a missing DDS at a path with a directory separator in a `texture` section causes the entire theme LTX to be rejected. [UI resource checks](../lua_api/#ui-resource-checks)
+
+Select `test_ui_theme` in the `ui.theme` slot and open the console in the main menu. Run `test_ui_theme_probe` to compare the original XML label, a label drawn by the kit and a label created through `xml_view`. Close the dialog and run `test_ui_theme_probe core` to see the base theme in the same window. The `core` argument affects only this instance. Switching the slot itself back to `core` unregisters the addon command. On the new build the command also checks that XMLOverride adds and removes nodes and logs the result with a `[test_ui_theme]` prefix.
+
+#### Window and element IDs
+
+Use `[windows.<window>]` for a window rule. To target elements within the window, append `.controls.<kind>` or `.elements.<key>`. The kit applies the window theme, the control type rule, and then the element rule. The element key is the `theme_id` or the XML path supplied by the script. Keep any colons in the key. A mode panel with `spec.ui = true` uses `spec.theme_id` or the panel ID.
+
+For connected XML elements, shared rules for colors, fonts, and decorations use the `native` type. Scrollbar width uses `scroll_view`. For captions in these windows, `parts.caption.size` selects a built-in kit font template. A localized caption baked into a texture, such as in the exit confirmation, can be tinted.
+
+If a native three-texture button is wired up for font changes alone, XML supplies its state colors and textures. Relationship, reputation, and result colors, along with gameplay icons and portraits, come from the relevant game data where the window preserves those signals.
+
+This example sets the Save button's font and the selected save's name color.
+
+```ini
+[windows.save_dialog.elements.form:btn_save.parts.caption]
+size = text18
+
+[windows.save_dialog.elements.file_item:fn.states.selected.caption]
+color = gold
+```
+
+| Window | Example element keys |
+|---|---|
+| `main_menu`, `exit_dialog`, `pause`, `pause_actions` | Main menu `btn_options` and `btn_quit` support `caption`, `frame`, and `glow`. Addon buttons use `gw_addon_btn_<id>`. The version label uses `static_version` and the message window uses `msg_wnd` and `msg_wnd:text`. Exit confirmation has `question`, `yes`, and `no`. Pause has `btn_save`, `btn_options`, and `hint_text`. |
+| `new_game`, `quick_game`, `command` | Category `category1`, mode `mode_<id>`, and `mode_status`. Quick Game has `faction_<id>`. Command has `command:title` and `command:start`. |
+| `load_dialog`, `save_dialog` | Load has `title`, `count`, and `status`. The dossier also has `row:name`, `row:date`, and `btn_load`. Save has `form:caption`, `form:edit` (`native_edit`) and `form:list` (`native_list`). Columns `column_1` and `column_2` style the save name and date. Properties absent from the column and `row_text` still use `file_item:fn` and `file_item:fd`. |
+| `options`, `appearance`, `notify` | Options uses the option row ID, `ui_mm_apply`, `gw_opt_reset`, and `key_<command>`. Appearance has `provider_<id>`, `detail`, `apply`, and `back`. Notifications use `toast`, `banner`, `toast_type_<id>`, and `banner_type_<id>`. |
+| `faction_editor` | `tab_<id>`, `search`, `roster_faction`, `create_faction`, and `save`. Tabs and dialogs inherit the editor theme. Child window IDs include `faction_editor_<tab id>`, `faction_editor_prompt`, and `faction_editor_point_menu`. |
+| `last_stand`, `survival`, `survival_awards`, `meat`, `achievements` | `inventory_grid` and `picker_entry` in Last Stand, `hero_gallery` and `hero_<id>` in Survival, `directive_entry` in Meatgrinder, and `achievement_card` and `category_entry` in Achievements. The awards dialog inherits `survival`. |
+| `custom_war`, `faction_select`, `faction_mode`, `faction_pack` | `relation` and `loadout_grid` for Custom War, `faction_entry` and `portrait_entry` for faction selection, `mode_<id>` for mode selection, and `pack_entry` for pack selection. |
+| `pda_radio_tab`, `pda_contacts_tab`, `pda_factions_tab`, `pda_encyclopedia_tab`, `map_menu`, `mm_opt_radio` | `playing` in Radio, `contact_name` in Contacts, `zone_name` in Factions, `frame1:caption` in the Encyclopedia, `gw_mm_title` in the map menu, and `option_<key>` in radio options. |
+| `mutant_evolution_ui`, `evolution_phase_shift`, `survival_results`, `survival_roulette_hud`, `meat_eye`, `meat_pda`, `meat_terminal` | `species_row`, `scan_lines`, `kill_list`, `choice1`, `target` (`frame` part), `eptGwMeatSupply`, and `wallet_amount`, respectively. |
+| `dyn_msg_box`, `sleep_dialog`, `numpad`, `itm_backpack`, `itm_repair`, `mutant_loot` | `<section>:file_item:fn` in the scripted list, `sleep_hour`, `edit_box`, `itm_backpack:btn_ok`, `itm_repair:form:caption_parts`, and `loot:file_item:fn`, respectively. |
+| `addon_azazel_faction_chooser`, `addon_companion_quick_menu`, `companion_menu`, `checkers` | `label_static_*` for faction selection, `button_<id>` for a registered companion button, and `title` and `confirm` in Checkers. |
+| `gwd_bb_hud`, `gwd_bb_rename` | In the Base Building addon, the HUD uses `gwd_bb_hud`, `gwd_bb_msg`, and `gwd_bb_label_<style>`. The rename dialog has the `gwd_bb_rename` panel, `gwd_bb_rename:caption` heading, `gwd_bb_rename:hint` hint, and `gwd_bb_rename:btn_ok` button. |
+
+#### Styling compound native controls
+
+On the new build, a `[controls.<kind>]` rule enables styling for that kind in all supported windows. For example, `[controls.native_edit.states.focus.caret]` styles the caret while the field has captured input. For an individual control, use `skin:bind` and a `[windows.<window>.elements.<key>]` rule. Use `parts.<part>` or `states.<state>.<part>` to style a part.
+
+| Kind | Control | Parts |
+|---|---|---|
+| `native_edit` | Single-line field | `caption`, `frame`, `bg`, `caret`, `selection` |
+| `native_multiline` | Multiline field | `caption`, `frame`, `caret`, `selection` |
+| `native_list` | List | `row`, `row_text` |
+| `native_menu` | Context menu | `frame`, `row`, `row_text` |
+| `native_combo` | Combo box | `frame`, `caption`, `popup`, `row`, `row_text` |
+| `native_tabs` | Tabs | `caption`, `bg` |
+| `native_spin` | Spin box | `caption`, `frame`, `up`, `down` |
+| `native_track` | Slider | `caption`, `track`, `thumb` |
+| `native_scroll` | Scrollbar | `rail`, `thumb`, `decrement`, `increment` |
+| `native_progress` | Progress bar | `bg`, `fill`, `minimum`, `middle`, `maximum` |
+| `native_double_progress` | Comparison bar | `bg`, `fill`, `minimum`, `middle`, `maximum`, `less`, `more` |
+| `native_progress_shape` | Circular indicator | `bg`, `fill`, `caption` |
+
+List, context menu and combo box rules can include scrollbar parts. For a multicolumn row, `column_1` through `column_128` override text properties by column number. Other properties come from `row_text`. Use `selected`, `focus`, `hover`, `pressed` and `disabled` for supported states. For input fields, `focus` means captured input and `selection` is the part behind selected text.
+
+Set `bar_width` under `[controls.native_scroll.defaults]` to change the thickness of a regular scrollbar in a `CUIScrollView` or a standalone scrollbar with no parent. The window controls the dimensions in `CUIListWnd` and inventory grids. An explicit `CUIScrollView:SetScrollBarWidth(width)` takes precedence. Fixed scrollbars use their XML profile dimensions. The `invisible` and `wheel_only` profiles retain their original appearance.
+
+The indicator's owner can let a theme override fill color and opacity by setting `theme_colors="1"` on the indicator's XML node or calling `CUIProgressBar:SetThemeColorsAllowed(true)` in Lua. `minimum`, `middle` and `maximum` set gradient color stops. `less` and `more` style the result on a comparison bar. [Engine methods](../lua_api/#styling-native-controls)
+
+#### Styling system dialogs
+
+On the new build, `CUIMessageBox` and `CUIMessageBoxEx` use `[windows.message_box]` rules. Append `.windows.<id>` for a specific dialog, where `<id>` is the XML preset name or the key supplied by `SetThemeId`. Shared `controls.native` rules apply first, followed by the specific control kind and the `elements.<id>` rule.
+
+| Key | Kind and parts |
+|---|---|
+| `message_text`, `caption_text` | `native_label`, `caption` part |
+| `background`, `picture` | `native_static`, `bg` and `icon` parts respectively |
+| `button_ok`, `button_yes`, `button_no`, `button_cancel`, `button_copy` | `native_button`, `caption` and `bg` parts for buttons present in the preset |
+| `cap_host`, `cap_password`, `cap_user_password`, `cap_login` | `native_label`, `caption` part |
+| `edit_host`, `edit_password`, `edit_user_password`, `edit_login`, `edit_url` | `native_edit`, including `caret` and `selection` |
+| Value of `theme_id` on an `auto_static` or `auto_frameline` XML node | `native_static` with the `bg` part or `native_frame_line` with the `frame` part respectively |
+
+To replace a texture, set an alias in `parts.<part>.texture` or in a state rule. Declare single images in `[texture]` and base names for composite frame and button sets in `[native_texture]`. Use unique alias names across both sections. The engine checks each set against the control's type and orientation. If the check fails, the control keeps its original texture. Use `native_frame` to bind a `CUIFrameWindow` explicitly from Lua. [UI resource checks](../lua_api/#ui-resource-checks)
+
+```ini
+[windows.message_box.controls.native_button.states.hover.caption]
+color = gold
+
+[windows.message_box.windows.gw_save_message_empty.elements.message_text.parts.caption]
+size = text18
+```
+
+With the `test_ui_theme` provider active, run `test_ui_theme_native` from the main menu. Close the dialog and run `test_ui_theme_native alt` to open the same preset with the `probe_alt` key. On the new build, both commands log the applied rules under `[ui.theme]`. [Native control API](../lua_api/#styling-native-controls)
+
+#### Styling conversations, the Faction Editor, the PDA and the map
+
+On the new build, these windows use `windows.<window>` and `elements.<key>` rules. XML from layout slots still defines the window structure.
+
+| Window | Example element keys and contexts |
+|---|---|
+| `talk` | Backgrounds `top_background` and `bottom_background`, buttons `button`, `button_upgrade`, `button_exit`, and scroll views `answers_list` and `questions_list`. In `windows.question_item`, use `question` and `num_text`. In `windows.actor_answer_item` and `windows.other_answer_item`, use `content_text` and `name_caption`. |
+| `hint` | `description` for the label, `frame` or `frame_line` for the border. |
+| `faction_grid` | `page` with the `caption` part and `hover`, `selected`, `placeholder` and `outline` with the `bg` part. For a specific grid, add `windows.visuals_grid` or `windows.visuals_popup_grid`. An explicit persistent highlight color takes precedence. |
+| `pda` | Backdrop `background_static`, divider `background_rule`, `caption_static`, `clock_wnd`, `close_button` and `tab`. Use the tab button ID to style a specific tab, for example `windows.pda.windows.eptTasks.elements.tab`. |
+| `pda_tasks`, `pda_war` | `task_list`, `detail_text`, `btn_focus`, `task_rule` and `task_arrow` in Tasks, and `target_caption` and `static_our_name` in Faction War. |
+| `pda_ranking`, `pda_logs` | `fraction_list`, `achievements_wnd` and `money_value` in Ranking, and `logs_list`, `filter_news`, `text_static` and `item_rule` in the logs. |
+| `pda_statistic` | `master_list`, `detail_list` and `info_frame_window` in the optional tab from `actor_statistic.xml`. |
+| `map` | `btn_zoom_more`, `filter_smarts`, the `properties` context menu, labels such as `t_hint_text` and `legend_text`, and scrollbars `scroll_h` and `scroll_v`. Decorations include `nav_shadow`, `map_background`, `map_frame_line` and `main_map_frame`. |
+
+`pda_*` rules inherit the `pda` theme. The scripted Radio, Contacts, Factions and Encyclopedia tabs also inherit `pda` and keep their `pda_*_tab` keys. The map inherits its owner's theme, then applies shared `windows.map` rules and the `windows.map.windows.pda` or `windows.map.windows.faction_editor` override. The game supplies colors and icons that convey map data.
+
+The game colors the task name at `pda_tasks.windows.second_task_wnd.elements.name` to distinguish active, read and unread tasks. Use `states.selected.bg` to highlight the selection. You can change the label size and opacity. In Ranking, `stat_caption` and `stat_info` style statistic labels and values.
+
+Scripted tab lists apply scrollbar parts from `native_scroll`, followed by `native_list` and the individual element rules. In Contacts, `row` styles the row background and the fields on each card use their own keys. Relation and reputation colors are preserved.
+
+```ini
+[windows.pda.windows.eptTasks.elements.tab.states.selected.caption]
+color = gold
+
+[windows.map.windows.faction_editor.elements.main_map_frame.parts.frame]
+color = gold
+```
+
+#### Styling inventory, trade, and looting
+
+In the new build, the actor menu applies shared `windows.actor_menu` rules and the overrides under `windows.actor_menu.windows.<mode>`. Use `inventory` for inventory, `trade` for trading, `upgrade` for upgrades, `search` for looting, `exchange` for exchanging items with a living NPC, and `equipment` for managing that NPC's gear. The menu updates the styling context when the mode changes. Item cells use the context of their current list.
+
+| Keys in `elements` | What they style |
+|---|---|
+| `grid`, `cell_frame` | The `bg` part of empty and occupied tiles respectively. Occupied tiles fall back to `grid` when they have no rule of their own. Selection, marks, and equipped highlights use the original tile styling. |
+| `slot_highlight`, `grid_scroll`, `cell_item_text` | The slot highlight (`bg`), scrollbar, and stack count (`caption`). |
+| `condition_progress_bar`, `slot_condition` | Item and equipment condition bars (`native_progress`). |
+| `background_frame`, `static_name`, `static_weight`, `static_cost`, `description`, `descr_list` | The item tooltip frame, labels, and scrollbar. |
+| `repair_button`, `upgrade_frame`, `info_name`, `info_cost`, `info_desc`, `info_prerequisites` | The repair button and upgrade tooltip. |
+| `progress_state`, `progress_accuracy`, `progress_damage`, `progress_handling`, `progress_rpm` | Double comparison bars (`native_double_progress`). |
+
+Text elements with the `$game` role, such as `weight`, `static_no_trade`, `info_prerequisites`, and `cap_ammo_count2`, keep their in-game RGB values. Themes can change their font and opacity. The game controls comparison bar fill colors by default. It also controls condition values, item icons, the availability of trades and upgrades, and drag-and-drop rules.
+
+```ini
+[windows.actor_menu.windows.trade.elements.cell_frame.parts.bg]
+color = gold
+```
+
+#### Styling the HUD, minimap, and messages
+
+In the new build, these windows use `windows.<window>.elements.<key>` rules. The available widgets depend on the selected HUD layout and game mode.
+
+| Window | Example keys in `elements` |
+|---|---|
+| `hud` | Backgrounds `back`, `back_v`, `motion_background`, `static_health`, `static_armor`, `static_weapon`. Labels `quick_info`, `quick_key`, `quick_counter`, `static_ammo`, `ammo_clip`, `ammo_reserve`. Bars `progress_bar_health`, `progress_bar_stamina`, `progress_bar_armor`, `power_progress`, `luminosity_bar`, `noise_bar`. Circular indicators `progress`, `luminosity_shape`, `noise_shape`. |
+| `minimap` | Backgrounds `background`, `compass`, `static_counter`, `command_edge` and labels `clock_wnd`, `counter_text`, `dist_text`. |
+| `messages` | The `bodycam_frame` frame with the `bg` part, scrollbars `sp_log_list`, `mp_log_list`, `chat_log_list`, and labels `time_static`, `caption_static`, `msg_static`, `name_static`, `log_text`, `chat_text`. |
+| `smart_capture_info`, `smart_show_info` | The `background` element with the `bg` part, the `smart_capture` bar (`native_progress`), and labels `status_text`, `status_text_2`, `status_text_3`. |
+| `enemy_health` | The `background` element with the `bg` part and the `enemy_health` bar (`native_progress`). |
+
+The stock capture and enemy health bar XML enables `theme_colors="1"`. Themes can change the fill color and opacity of these bars. The game controls the actual fill level, warning and in-game marker colors, blinking, fading, and Bodycam effects. When the theme sets an element's opacity, it multiplies the element's current opacity. The labels `static_fmj_ammo`, `static_ap_ammo`, `static_third_ammo`, and `static_grenade` use the `$game` role to preserve their colors.
+
+See `GlobalWar\addons\tests\test_ui_theme` for example rules for inventory tiles, trade prices, and HUD bars.
+
+#### Theme compatibility
+
+| Engine build and game files | Applied styles |
+|---|---|
+| Engine without native exports, updated game files | Kit styling and existing scripted bindings. `skin:bind`, `skin:select` and `skin:unbind` return `false`. |
+| Engine with native exports, game files without `gw_ui_native_theme.resolve` | Native windows use their original XML styling. |
+| Engine with native exports and updated game files | Lua bindings and the catalog below are available. Themes using existing kit and Lua keys continue to work. |
+| `ui.theme` set to `core` or without a working provider | The default kit theme and native XML styling apply. If native style resolution fails, the engine uses the original XML styling and logs a `[ui.theme]` warning. |
+
+These builds share Addons API version `0.1.0`. Check for a native method before calling it from Lua. [Versioning policy](../changelog/#versioning-policy) · [Native controls API](../lua_api/#styling-native-controls)
+
+#### Native key catalog
+
+The table lists every element for which the engine requests shared theme rules. The property path is `windows.<window>.elements.<id>.parts.<part>`. A dash in the Part column means the rule can target every supported part of that control type. For `native_button` these are `caption` and `bg`. For compound controls, see the [parts table](#styling-compound-native-controls). The asterisk under system dialogs denotes shared rules for decorations with a `theme_id`. Use the value of `theme_id` to target one decoration.
+
+The `caption` part takes `size` from the kit's font templates. The `ink` role supplies a fallback palette color when the theme changes that color. The `$game` role preserves the game's RGB. The `alpha` value ranges from 0 to 255 and multiplies the current opacity. Use supported textures and fonts. The game supplies indicator values, in-game warning colors and action availability.
+
+| Window | Control type | Part | Element IDs |
+|---|---|---|---|
+| `message_box` | `native_label` | `caption` | `message_text` (`ink`) |
+| `message_box` | `native_label` | `caption` | `caption_text`, `cap_host`, `cap_password`, `cap_user_password`, `cap_login` |
+| `message_box` | `native_static` | `bg` | `background`, `*` |
+| `message_box` | `native_static` | `icon` | `picture` |
+| `message_box` | `native_frame_line` | `frame` | `*` |
+| `message_box` | `native_button` | `caption` | `button_ok`, `button_yes`, `button_no`, `button_cancel`, `button_copy` |
+| `message_box` | `native_button` | `bg` | `button_ok`, `button_yes`, `button_no`, `button_cancel`, `button_copy` |
+| `message_box` | `native_edit` | — | `edit_host`, `edit_password`, `edit_user_password`, `edit_login`, `edit_url` |
+| `messages` | `native_static` | `bg` | `bodycam_frame` |
+| `messages` | `native_scroll` | — | `sp_log_list`, `mp_log_list`, `chat_log_list` |
+| `messages` | `native_label` | `caption` | `time_static`, `caption_static`, `msg_static`, `name_static`, `log_text`, `chat_text` |
+| `minimap` | `native_static` | `bg` | `background`, `compass`, `static_counter`, `command_edge` |
+| `minimap` | `native_label` | `caption` | `clock_wnd`, `counter_text`, `dist_text` |
+| `hud` | `native_label` | `caption` | `quick_info`, `quick_counter`, `quick_key`, `static_ammo`, `static_cur_ammo`, `static_fire_mode`, `ammo_clip`, `ammo_reserve` |
+| `hud` | `native_static` | `bg` | `disk_io`, `back`, `back_v`, `back_over_arrow`, `static_health`, `static_armor`, `static_weapon`, `resist_back_rad`, `resist_back_fire`, `resist_back_acid`, `resist_back_psi`, `motion_background` |
+| `hud` | `native_scroll` | — | `icons_scroll_view` |
+| `hud` | `native_progress` | — | `progress_bar_health`, `progress_bar_stamina`, `progress_bar_armor`, `power_progress`, `luminosity_bar`, `noise_bar` |
+| `hud` | `native_progress_shape` | — | `progress`, `luminosity_shape`, `noise_shape` |
+| `hud` | `native_label` | `caption` | `static_fmj_ammo`, `static_ap_ammo`, `static_third_ammo`, `static_grenade` (`$game`) |
+| `actor_menu` | `native_static` | `bg` | `background`, `right_background`, `left_background`, `trade_bar`, `slot_highlight`, `grid`, `cell_frame`, `upgrade_background`, `upgr_line`, `prop_line` |
+| `actor_menu` | `native_label` | `caption` | `actor_money_static`, `partner_money_static`, `partner_equipment_caption`, `clock_value`, `trade_caption`, `trade_price`, `trade_weight_max`, `weight_caption`, `weight_max`, `cell_item_text`, `static_name`, `static_weight`, `static_cost`, `description`, `info_name`, `info_cost`, `info_desc`, `cap_accuracy`, `cap_damage`, `cap_handling`, `cap_rpm`, `cap_ammo_count`, `cap_ammo_types`, `cap_ammo_used_type`, `condition_caption` |
+| `actor_menu` | `native_label` | `caption` | `weight`, `static_no_trade`, `info_prerequisites`, `property_text`, `cap_ammo_count2` (`$game`) |
+| `actor_menu` | `native_button` | — | `trade_button`, `trade_buy_button`, `trade_sell_button`, `takeall_button`, `exit_button`, `repair_button` |
+| `actor_menu` | `native_menu` | — | `properties_box` |
+| `actor_menu` | `native_scroll` | — | `grid_scroll`, `descr_list` |
+| `actor_menu` | `native_progress` | — | `condition_progress_bar`, `slot_condition` |
+| `actor_menu` | `native_frame` | `frame` | `background_frame`, `upgrade_frame` |
+| `actor_menu` | `native_double_progress` | — | `progress_accuracy`, `progress_damage`, `progress_handling`, `progress_rpm`, `progress_state` |
+| `pda_war` | `native_frame` | `frame` | `background`, `center_background` |
+| `pda_war` | `native_static` | `bg` | `center_background` |
+| `pda_war` | `native_frame_line` | `frame` | `background_line`, `static_line1`, `static_line2`, `static_line3`, `static_line4`, `static_line_left`, `static_line_right` |
+| `pda_war` | `native_label` | `caption` | `target_static`, `target_caption`, `target_decs`, `state_static`, `static_our_name`, `static_our_frac_info`, `static_our_mem_count`, `static_our_resource`, `static_enemy_name`, `static_enemy_frac_info`, `static_enemy_mem_count`, `static_enemy_resource` |
+| `pda_statistic` | `native_frame` | `frame` | `chicon_frame_window`, `info_frame_window` |
+| `pda_statistic` | `native_frame_line` | `frame` | `chicon_frame_line`, `info_frame_line` |
+| `pda_statistic` | `native_scroll` | — | `detail_list`, `master_list` |
+| `pda_statistic` | `native_label` | `caption` | `text_0`, `text_1`, `text_3` |
+| `pda_ranking` | `native_frame` | `frame` | `background`, `down_background`, `actor_icon_over`, `monster_background`, `monster_over`, `favorite_weapon_ramka`, `favorite_weapon_over`, `achievements_background`, `coc_ranking_background` |
+| `pda_ranking` | `native_frame_line` | `frame` | `background_line`, `fraction_line1`, `fraction_line2` |
+| `pda_ranking` | `native_static` | `bg` | `center_background`, `favorite_weapon_back` |
+| `pda_ranking` | `native_label` | `caption` | `money_caption`, `money_value`, `center_caption`, `fraction_static`, `stat_caption`, `stat_info`, `serial_number`, `name`, `location_static`, `location_value`, `power_static`, `power_value`, `descr` |
+| `pda_ranking` | `native_scroll` | — | `fraction_list`, `achievements_wnd`, `coc_ranking_wnd`, `coc_ranking_wnd_actor` |
+| `pda_logs` | `native_static` | `bg` | `item_rule`, `center_background` |
+| `pda_logs` | `native_frame` | `frame` | `background`, `center_background` |
+| `pda_logs` | `native_frame_line` | `frame` | `background_line` |
+| `pda_logs` | `native_label` | `caption` | `center_caption`, `date_caption`, `date`, `period_caption`, `period`, `caption_static`, `date_static`, `text_static` |
+| `pda_logs` | `native_scroll` | — | `logs_list` |
+| `pda_logs` | `native_button` | — | `filter_news`, `filter_talk`, `btn_prev_period`, `btn_next_period` |
+| `pda_tasks` | `native_static` | `bg` | `task_rule`, `task_arrow`, `top_shade`, `bottom_shade`, `keys`, `center_background`, `line_devider` |
+| `pda_tasks` | `native_frame` | `frame` | `background`, `background_frame` |
+| `pda_tasks` | `native_frame_line` | `frame` | `background_line`, `task_split` |
+| `pda_tasks` | `native_button` | — | `btn_task_focus2`, `btn_second_task`, `btn_task_focus`, `btn_close`, `btn_view`, `btn_focus`, `expand` |
+| `pda_tasks` | `native_label` | `caption` | `second_task_index`, `t_caption`, `detail_time`, `detail_text` |
+| `pda_tasks` | `native_button` | — | `name` (`$game`) |
+| `pda_tasks` | `native_scroll` | — | `task_list` |
+| `pda` | `native_static` | `bg` | `background_rule`, `background_static`, `task_host`, `noice_static` |
+| `pda` | `native_label` | `caption` | `caption_static`, `clock_wnd` |
+| `pda` | `native_frame_line` | `frame` | `mbbackground_frame_line`, `timer_frame_line` |
+| `pda` | `native_button` | — | `close_button` |
+| `pda` | `native_tabs` | — | `tab` |
+| `talk` | `native_static` | `bg` | `top_background`, `bottom_background`, `frame_top`, `frame_bottom` |
+| `talk` | `native_frame_line` | `frame` | `frame_top`, `frame_bottom` |
+| `talk` | `native_button` | — | `button`, `button_upgrade`, `button_exit`, `question` |
+| `talk` | `native_label` | `caption` | `content_text`, `name_caption`, `num_text` |
+| `talk` | `native_scroll` | — | `answers_list`, `questions_list` |
+| `hint` | `native_frame` | `frame` | `frame` |
+| `hint` | `native_frame_line` | `frame` | `frame_line` |
+| `hint` | `native_label` | `caption` | `description` |
+| `faction_grid` | `native_label` | `caption` | `page` |
+| `faction_grid` | `native_static` | `bg` | `hover`, `selected`, `placeholder`, `outline` |
+| `map` | `native_static` | `bg` | `nav_shadow`, `btn_nav_parent` |
+| `map` | `native_frame_line` | `frame` | `map_background`, `map_frame_line`, `main_map_header` |
+| `map` | `native_button` | — | `btn_legend`, `btn_up`, `btn_zoom_more`, `btn_left`, `btn_actor`, `btn_right`, `btn_zoom_less`, `btn_down`, `btn_zoom_reset`, `btn_layer_surface`, `btn_layer_underground`, `filter_treasures`, `filter_quest_npcs`, `filter_secondary_tasks`, `filter_primary_objects`, `filter_smarts`, `filter_squads`, `filter_transitions`, `legend_close` |
+| `map` | `native_label` | `caption` | `simple_text`, `t_caption`, `t_time`, `t_time_rem`, `t_hint_text`, `header_text`, `legend_caption`, `legend_text` |
+| `map` | `native_frame` | `frame` | `hint_frame`, `legend_frame`, `main_map_frame` |
+| `map` | `native_scroll` | — | `scroll_h`, `scroll_v`, `legend_list` |
+| `map` | `native_menu` | — | `properties` |
+
+#### Targeted styling and returning to core
+
+This example styles the price label in the trade context and restores the default styling of native controls for looting.
+
+```ini
+[windows.actor_menu.windows.trade.elements.trade_price.parts.caption]
+color = ink
+size = text18
+
+[windows.actor_menu.windows.search]
+extends = core
+```
+
+To restore the default for the whole slot, select the base provider under Options → Appearance → gw_ui interface theme, or run `slot_select ui.theme core` in the main menu. Switching recreates Lua. The menu, PDA and HUD resources each have their own slot.
+
 ## Own slots of an addon
 
 An addon can declare a slot for its own subsystem. For example, a UI library can declare a theme slot, and other addons provide themes.
@@ -201,7 +570,7 @@ If the chosen provider is not installed or does not work, the result is `core` a
 
 Where the player chooses:
 
-- **the game:** main menu or game menu → "Options" → the "Appearance" section at the end of the tab. The `ui.*` slots (except `ui.menu_music`) and addon slots by default are on the "Interface" tab, `audio.*` and `ui.menu_music` are on "Sound", `world.*` (except `world` itself) are on "Weather". Every slot has its own row, even if it has only the base variant (then it says "Standard only" and the list is unavailable). The row has: the slot name, the list of variants (the base game and addons), under the name when the choice takes effect, and on the right the preview of the variant selected in the list. The "Details" button (present for slots with more than one variant) opens the details window: the variant description, the addon and version, the addon panel (see "[Provider panel](#provider-panel)"). The choice is applied with the "Apply" button of the settings window. A `save_bound` slot is locked during a game (the row is unavailable, "Main menu only"). The `world` slot is not shown in the options;
+- **In game**, open Options → Appearance. Each slot except `world` has its own page. Pick a provider card and click Apply. Cards show the preview and when the choice takes effect. When there are several providers, Details opens the [provider panel](#provider-panel). The game locks `save_bound` slots during a playthrough.
 - **the launcher:** the "Appearance (variants from addons)" screen: the same choice without launching the game, it writes `[slots]`; `world` is only shown;
 - **the console** (both in the main menu and during a game; the choice is handled the same way as `addons.slot_select`, see below):
 
@@ -224,7 +593,7 @@ For the `world` slot, `slot_select world <pack>` is the same as switching the pa
 
 A regular slot switch (`apply = menu`) rebuilds the layers and restarts Lua: this takes seconds and loses the state of the windows. The interface does not need that, so a slot can be **live** (`apply = live`): the switch only swaps the interface files and builds the interface again, while the Lua state (modules, `on_load`, subscriptions) stays. A live switch works both in the main menu and during a game.
 
-Live slots of the base game: `ui.pda`, `ui.pda_map`, `ui.pda_tasks`, `ui.pda_war`, `ui.inventory`, `ui.talk`, `ui.hud`, `ui.minimap`, `ui.statistic`, `ui.upgrade`, `ui.scopes`, `ui.crosshair`, `ui.messages`, `ui.icons`, `ui.cursor`. An addon makes its own slot live with the `live` flag (see "[Own slots of an addon](#own-slots-of-an-addon)").
+Live slots of the base game: `ui.background`, `ui.pda`, `ui.pda_map`, `ui.pda_tasks`, `ui.pda_war`, `ui.inventory`, `ui.talk`, `ui.hud`, `ui.minimap`, `ui.statistic`, `ui.upgrade`, `ui.scopes`, `ui.crosshair`, `ui.messages`, `ui.icons`, `ui.cursor`. An addon makes its own slot live with the `live` flag (see "[Own slots of an addon](#own-slots-of-an-addon)").
 
 **When a provider takes part in a live switch.** At startup the engine marks a provider as "live" (`live_ok`) if all of the following are true:
 
@@ -282,27 +651,9 @@ end
 
 The event arrives both from the main menu and from the game.
 
-**Options tab for addon slots.** A slot row goes to a tab by the beginning of the slot id; the longest match wins:
+**Options registry keys.** The options window registers the slot pages the first time it opens. For `gw_options.get` the registry uses `appearance_sound` for `ui.menu_music` and `audio.*`, `appearance_weather` for `world.*` and `appearance` for the rest. The row ID is `gw_slot_` followed by the slot ID with dots replaced by underscores, for example `gw_options.get("appearance:gw_slot_ui_background")`.
 
-| Beginning of the slot id | Tab (id) |
-|---|---|
-| `ui.menu_music` | "Sound" (`sound`) |
-| `ui.` | "Interface" (`interface`) |
-| `audio.` | "Sound" (`sound`) |
-| `world.` | "Weather" (`weather`) |
-| everything else, including addon slots | "Interface" (`interface`) |
-
-An addon can send its slots to another tab: `ui_mm_opt_appearance.register_slot_tab(prefix, tab)`. `prefix` is a slot id or its beginning, `tab` is the id of an options tab; it returns `true`, and with empty or non-string arguments it returns `false` and writes the warning `[slot options] register_slot_tab: bad arguments`. There is no `addons.*` facade for this: the function lives in the base game module `ui_mm_opt_appearance` and is not part of the stable `addons.*` API. Call it in `on_load`: the slot rows are created once per Lua state, when the first options window is built, and the `on_load` of addons always runs earlier. A call after that returns `false` and writes `[slot options] register_slot_tab(...): the rows of the slots are made already` to the log. The "Details" button exists only on tabs with the XML section `tab_interface`, `tab_sound`, `tab_weather` or the generic `tab_generic` (the addon tabs without their own markup are built on it); on a tab with its own section the slot row has no such button.
-
-```lua
--- my_ui_lib_main.script, the [lua] entry of the addon my_ui_lib
-function on_load(ctx)
-  -- show the my_ui_lib.* slots (for example my_ui_lib.theme) on the
-  -- "Sound" tab (id "sound"), not on "Interface".
-  -- Returns true; false and a warning in the log - for bad arguments
-  ui_mm_opt_appearance.register_slot_tab("my_ui_lib.", "sound")
-end
-```
+The internal function `ui_mm_opt_appearance.register_slot_tab(prefix, tab)` changes the registry key for matching slots. The longest prefix wins. Call it from `on_load` before the first options window is built. Late calls and invalid arguments return `false` and log a warning. This function is outside the stable `addons.*` API.
 
 ## Provider entry point
 
