@@ -94,8 +94,10 @@ my_ak\                    repository Global-War-Addons/my_ak (name = addon id)
   catalog\catalog.ltx     name, short description, tags, authors, license
   catalog\description.md  description (markdown);
                           description.<language>.md - in another language
-  catalog\icon.png        256x256 icon (optional)
+  catalog\icon.webp       256 × 256 px WebP icon, up to 256 KiB (optional)
 ```
+
+When exporting the icon by hand, set WebP quality to 90. The Workshop sets this quality automatically.
 
 ```bash
 # By hand: pack OUTSIDE the addon folder and create a release.

@@ -25,6 +25,7 @@ Open the Workshop: the launcher checks the environment and tells what is missing
 
 - Put your files into `gamedata\` of the addon folder. Only the card goes to git (`addon.ltx`, `catalog/`, README and the service files); the `gamedata\` files stay with you.
 - Name, description, icon, screenshots, tags and license — the “Card” tab; version, type and dependencies — the “Manifest” tab.
+- The icon is optional. If you add one, the Workshop saves it as `catalog/icon.webp` at 256 × 256 px with WebP quality 90. The file limit is 256 KiB.
 - “Connect to game” and “Play with the addon” — the addon is connected to an installed game version right from its folder, without copying. Changes show up at the next launch.
 - “Check” shows errors and warnings by the same rules as the catalog.
 

@@ -27,6 +27,8 @@ Author mode works with any GitHub repository where the token has the right to cr
 - **The `catalog/` card** of the repository — in the working folder or separately (then you specify its folder in the window).
 - **A GitHub token** (below).
 
+The card icon at `catalog/icon.webp` is optional. CI checks the WebP format, the dimensions of 256 × 256 px and the file limit of 256 KiB. The Workshop saves the icon at quality 90. Use the same quality when exporting by hand. Screenshots are stored separately in `catalog/screenshots/`.
+
 ```
 my_weapons\                  working folder = a clone of the repository
                              Global-War-Addons/my_weapons
@@ -41,7 +43,7 @@ my_weapons\                  working folder = a clone of the repository
   .gw_addon.json             not in the package: a marker the launcher
                              writes into every folder it installs
   catalog\                   not in the package, but checked:
-                             catalog.ltx, description*.md, icon.png,
+                             catalog.ltx, description*.md, icon.webp,
                              screenshots\
   addon.ltx                  in: id = my_weapons (= the repository name),
                              version = 1.2.0 -> a release with the tag v1.2.0
