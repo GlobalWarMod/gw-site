@@ -36,6 +36,8 @@ function makeParser(base: string | null) {
 			image({ href, title, text }) {
 				const url = resolve(href, base);
 				if (!url || !/^https:\/\//i.test(url)) return esc(text);
+				// Addon descriptions have a catalog base. News may still use PNG.
+				if (base && /\.png(?:[?#]|$)/i.test(url)) return esc(text);
 				return `<img src="${esc(url)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ''} loading="lazy">`;
 			},
 		},

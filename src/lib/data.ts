@@ -232,8 +232,8 @@ export async function getAddons(lang: Lang): Promise<Addon[]> {
 			type: a.type ?? '',
 			tags: a.tags ?? [],
 			authors: a.authors ?? [],
-			icon: a.icon ? catalogUrl(a.icon) : null,
-			screenshots: (a.screenshots ?? []).map(catalogUrl).filter((x): x is string => !!x),
+			icon: a.icon && /\.webp$/i.test(a.icon) ? catalogUrl(a.icon) : null,
+			screenshots: (a.screenshots ?? []).filter((p) => /\.(webp|jpe?g)$/i.test(p)).map(catalogUrl).filter((x): x is string => !!x),
 			versions: (a.latest ?? []).map((v): AddonVersion => {
 				const all = (v.assets ?? []).filter((x) => safeName(x.name));
 				const content = all.filter((x) => x.kind === 'content');

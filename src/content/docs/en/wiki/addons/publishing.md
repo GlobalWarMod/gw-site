@@ -29,6 +29,8 @@ Author mode works with any GitHub repository where the token has the right to cr
 
 The card icon at `catalog/icon.webp` is optional. CI checks the WebP format, the dimensions of 256 × 256 px and the file limit of 256 KiB. The Workshop saves the icon at quality 90. Use the same quality when exporting by hand. Screenshots are stored separately in `catalog/screenshots/`.
 
+The validator rejects PNG files in the repository and release archive. Use WebP for description images. Screenshots may also be JPEG. Each screenshot can be at most 1920 px on its longest side and 1 MiB. You can include up to 10.
+
 ```
 my_weapons\                  working folder = a clone of the repository
                              Global-War-Addons/my_weapons
