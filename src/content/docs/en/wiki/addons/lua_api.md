@@ -1885,6 +1885,35 @@ end
 
 `addons.list_registrations(kind)` is the journal of calls, including rejected ones: `kind` = `"condition"`, `"effect"`, `"scheme"`, `"keybind"`, `"class"`, `"task_functor"`, `"task_status_functor"`, `"task"` ([quests](#quests)) → an array `{kind, name, owner, state = "active" | "pending" | "refused" | "removed", reason, seq, ...}` (`removed` - the record was removed by the console reload of the addon, `reason = "addon_reload"`) (a scheme also has `module`, `stypes`; a keybind has `key`, `key_kind`; a class has `client`, `server`, `script_clsid`). Without `kind`, it returns a table `kind → array`.
 
+### Checking IDs in an NPC planner
+
+- `action_planner:has_action(id)` returns `true` if an action with that numeric ID is registered in this planner, or `false` otherwise.
+- `action_planner:has_evaluator(id)` returns `true` if an evaluator is registered in this planner for the property with that numeric ID, or `false` otherwise. It leaves the evaluator uncalled.
+
+In the module for a scheme declared through `addons.register_scheme`, check both planner slots before adding either the action or the evaluator. Call a function like this from `add_to_binder`, passing a prepared action and evaluator. On older builds without these methods, the function skips installation.
+
+```lua
+local function install_scheme(npc, action_id, evaluator_id, action, evaluator)
+  local planner = npc:motivation_action_manager()
+  if not planner or type(planner.has_action) ~= "function"
+      or type(planner.has_evaluator) ~= "function" then
+    return false
+  end
+
+  if planner:has_action(action_id) or planner:has_evaluator(evaluator_id) then
+    return false
+  end
+
+  planner:add_evaluator(evaluator_id, evaluator)
+  planner:add_action(action_id, action)
+  return true
+end
+```
+
+`planner:action(id)` and `planner:evaluator(id)` require an existing ID.
+
+Remove your action with `planner:remove_action(id)` between planner updates, for example when unloading your addon. Never remove an action from within an action or evaluator callback. The engine calls `finalize` first if the action is running. Keep its storage available until `remove_action` returns. After removing all conditions and actions that use your property, remove its evaluator with `planner:remove_evaluator(id)`.
+
 ## Slots
 
 A [slot variant](../slots/#multiple-choices-from-one-addon) has a distinct `provider.id`, for example `gwd_cursors__frost`. Select it with `addons.slot_select("ui.cursor", "gwd_cursors__frost")`. The `provider.owner` field holds the addon ID (`gwd_cursors`) or `core` for a built-in provider. For older engines use `provider.owner or provider.id` for addon providers.
@@ -3335,6 +3364,97 @@ Without `ctx.absolute`, a combo uses the absolute rectangles of its field and `p
 - **Text is a localization id only.** The kit translates the items of a `list` and of a combo itself (`GetString` by the id), but sets the caption of a button (`kit.button{text}`) and `draw:text` / `draw:copy` as given: pass the translated string — `GetString("id")`. A ready literal in the UI breaks the rules of the project.
 - **A combo opens in `opts.popup`** (the dialog of the screen), not in the row: a list inside a scroll view is cut by its edge.
 - **A scroll bar on a long combo list.** When a combo has more items than the rows of its window (`theme.metrics.combo_rows` = 10), a scroll bar appears on the right: the thumb is dragged with the mouse, a click on the track moves the thumb to the place of the list. The mouse wheel over the open list also walks the rows.
+
+## Zone Tactics · GOAP / SmartCover
+
+`level.combat_orders(group, lead, wing, now, memory, ttl, move, bridge)` assigns or renews orders for a selected pair. Use the fighter records from `choose_combat_pair`, including `slot`, `pos`, `target` and a visible lead contact with `id, name, pos, seen`. Times are milliseconds, memory ≤ ttl ≤ 10000. True includes preserving an existing route without renewal. On false dismiss the pair and release any partial assignment.
+
+The optional nonpersistent data bus key `gw_zone_tactics/movers/<squad_id>` sets the share of fighters allowed to advance (0–100 percent). Zero pauses new bounds and preserves active routes. Erase the key on squad removal and unload.
+
+Optional fighter flags `travelling` and `resting` affect `level.choose_combat_pair` for groups of three or more. Pass `group.additional = true` to `level.combat_orders` with a separate group table sharing the squad ID. The lead must have a matching active hold order and the additional fighter must see its own target. The lead keeps its order.
+
+`bridge(op, a, b, data)` must return a boolean synchronously. For `preserve, edge, lane, checked` check fighter eligibility or geometry. For `reuse, stationary, probe, search` use the destination context with `sector`. Search writes optional `vid, point, kind`. For `prepare` bind the planners and set `data.group.lead/wing` to the slots. For `replace` cancel slot a (b is the contact). For `claim` reserve or renew role b of slot a. For `issued` record the new role. Do not retain context tables.
+
+`level.combat_neighbors(from, dir, scan, accept)` takes the scan table from `combat_pose` and a horizontal unit vector. Calls `accept(vid)` on distinct graph vertices until true. May set `extra` and `side`. Returns whether a vertex was accepted.
+
+`level.combat_tree_step(npc, position, forward, aim, target, range, out, available)` checks both animation offsets. `available(vid)` must check reachability and occupancy. On true read `step, left, yaw, muzzle`. `checks` counts lane tests. No reservation is acquired.
+
+`q = level.combat_squads()` creates a session queue. `q:report(group, npc, now, interval, retry)` returns queue length on insertion or 0. Only a different witness can request one early retry. Call `q:begin_frame(limit)` once per frame, then `q:take(now)` until −1. At most four groups, with a soft 500 µs budget. `q:remove(group)` discards pending work. `q:expire(now, ttl, out)` writes expired IDs into a plain table starting at 1 and returns the count. Use global milliseconds.
+
+`level.combat_lane(npc, origin, aim, target, range)` checks static visibility and dynamic blockers. Target 65535 accepts no hit object. Range is in metres, up to 150.
+
+`level.combat_pose(npc, position, forward, aim, target, range, out, scan)` expects a horizontal unit vector and a fresh output table. Returns 0 for rejection, 1–2 for low cover, 3–4 for corners or 5 when tree animation checks are required. Results include probes, lanes, reason or yaw and muzzle. Scanning can add front, edge and side.
+
+`level.combat_fire_state(role, moving, visible, clear, now, memory, interval)` updates blind and blocked timers in the role table. Returns −2 for prolonged obstruction, −1 for lost sight, 0 to wait, 1 to fire, 2 to move or 3 for temporary obstruction.
+
+`level.choose_combat_pair(list, radius, close, oldLead, oldWing, focus)` — selects up to two fighters from a dense list of 2–20 records with `slot.id`, `target`, `pos`, `limit`, `score` and optional `sight.pos`. Use 65535 for missing IDs. Check `valid` first. `lead` and `wing` are one-based indices, absent if no pair qualifies.
+
+`planner:install_combat_pair(id, prototype, slot, dispatch)` — copies action conditions and effects, returns a binding token or 0 on conflict. Keep `slot.role` updated with `target` and `expires` in global milliseconds. `dispatch(npc, slot, phase)` returns a boolean. Phases are `evaluate`, `initialize`, `execute`, `cease`, `finalize`, `invalid`, `expired`, `retarget`.
+
+`planner:owns_combat_pair(id, token)`, `planner:remove_combat_pair(id, token)` — check and remove the matching action and evaluator. Keep the token local to the planner.
+
+`planner:advance_combat_pair(id, token, order, vid, smart, timeout)` — requires the active action, matching `role.reservation` and `role.vid`, and a timeout of 1–10000 ms. Returns −1 on failure or stall, 0 at destination, 1 while moving, 2 when issuing a path.
+
+`alife():create_reserved_smart_cover(section, vid, profile, yaw, owner, token)` — uses the **cover** token returned by `level.reserve_combat_cover`. Returns a server object or nil. A failed factory call after pinning frees both vertices. Ordinary release cannot remove a pinned reservation.
+
+`alife():combat_cover_active(token, id)`, `alife():enter_combat_cover(token, npc, obj, aim, selector)` — check server identity and request entry for the owner using an online cover, target vector and selector callback. Both return booleans. Entry acceptance does not confirm arrival.
+
+`alife():retire_combat_cover(token, npc, force)` — request exit first, then retry until true. A living occupant can delay removal for 8 seconds. `force` skips this wait. Server unregister releases the vertices. Tokens are local to the session.
+
+## Combat position reservations
+
+Reservations belong to the current level. Supply level graph vertex IDs and a numeric NPC ID from 0 to 65534. A numeric token identifies one acquisition. Zero indicates failure. Never persist tokens in saves.
+
+| Method | Result |
+|---|---|
+| `level.combat_order_free(vid, owner)` | True for a valid vertex with no live order held by another owner. Check cover occupancy separately. |
+| `level.combat_cover_reserved(vid, except)` | True for a reserved seat or step. Pass 0 to check all covers or your own cover token to exclude it. |
+| `level.reserve_combat_position(vid, owner, ttl)` | New order token or 0. Duration is 1 to 10000 ms on the `time_global()` clock. Even the owner cannot acquire an occupied vertex twice. |
+| `level.renew_combat_position(vid, token, ttl)` | Extends a live order from the current time. Returns a boolean. |
+| `level.reserve_combat_cover(seat, step, owner, order)` | Claims both vertices or neither. Returns a cover token or 0. Repeat seat if there is no step. Supply your order token to allow overlap with your order, otherwise 0. |
+| `level.release_combat_position(vid, token)` | Releases the specified reservation. Supply the seat to release both seat and step. Returns false on a token or vertex mismatch. |
+
+Availability checks do not guarantee acquisition. Always inspect the returned token. Cover reservations survive order expiry. Release them on creation failure, confirmed object removal and addon unload. Reservations do not validate navigation, other game objects or poses. Check method availability on older builds.
+
+## Combat positions
+
+`level.combat_positions(npc, pos, anchor, target, aim, limits, guided)` returns ordered candidates for a stalker on the current level. Supply world vectors for the fighter, teammate, enemy and aim point. Use the last permitted sighting. The call does not move the NPC or reserve vertices.
+
+Set distances in metres in `limits`. A rifle example follows.
+
+```lua
+local limits = {radius=7, step=5, spacing2=9, floor_delta=1.6, close=10, range=90, weapon=65}
+local rows = level.combat_positions(npc, pos, anchor, target, aim, limits, true)
+```
+
+Use a `radius` of 2 to 12, flank `step` of 2 to radius, squared spacing `spacing2` of 1 to step squared in m² and a height limit `floor_delta` of 0.3 to 2. Set minimum range `close` to 5–25, overall `range` from close to 150 and `weapon` between those two bounds inclusive.
+
+With `guided=true` the query scans obstacles and projects up to eight vertices. The result includes ray count `rays` and the nearest hit distance `nearest` when available. With `false` it checks regular cover followed by both flanks. Invalid search parameters or an unavailable graph leave `rows.valid` unset. An empty list with `valid=true` indicates no new vertices.
+
+Iterate with `ipairs`. Each entry includes vertex `vid`, position `p` and source `kind` (`obstacle`, `cover`, `flank`). Optional `reject` gives the SmartCover geometry rejection reason (`reject_radius`, `reject_floor`, `reject_spacing`, `reject_range`). With `false`, the separate `ordinary` flag indicates regular movement suitability. Check accessibility, reservations, approach safety, pose and firing lane separately. Check function availability on older builds.
+
+## Scanning for cover obstacles
+
+`level.scan_cover_obstacles(origin, aim, radius)` checks 11 directions within ±112.5° of the target bearing. Pass two world-space vectors and a radius in metres greater than zero and at most 12. Rays extend one metre past the radius. Each direction is checked at 1.5 m and, on a miss, at 0.82 m. Static geometry follows the rules of `level.ray_pick_cover`.
+
+The result table contains the ray count in `rays`. Entries 1 and 2, when present, contain `p` (a vector at the origin's elevation) and `d` (distance in metres). The nearest hit must be at least 0.35 m away and the second at least one metre from the first. Both can belong to the same wall. Check navigation and line of fire separately. An invalid radius, missing level or zero horizontal direction returns a table with `rays = 0`. Check for the function on older builds.
+
+## Temporary smart covers
+
+`alife():create_temporary_smart_cover(section, level_vertex_id, profile, yaw)` places a smart cover at a free vertex on the current level and enables all its loopholes. Pass a finite angle in **radians** for `yaw`. The call returns the server object or `nil` if validation fails, the vertex already has a smart cover, or the server lacks free IDs.
+
+- `section` names an LTX section (1–200 bytes) with `class = SMRT_C_S`, `temporary = true`, `is_combat_cover = false`, `enter_min_enemy_distance` and `exit_min_enemy_distance`.
+- `profile` is a trusted key in `smart_covers.descriptions` (1–128 characters from `[A-Za-z0-9_]`). Use a tested definition. The engine checks for a `transitions` table and 1–255 entries in `loopholes` with string IDs (`id`, 1–128 bytes). It does not validate the full animation graph.
+
+**When to assign the cover.** Creation requires a loaded level and an actor in ALife. The engine brings the cover online immediately after registration, but the client object appears asynchronously. Record `cover.id` and `cover:name()` at creation. On subsequent updates, wait for `level.object_by_id(cover.id)` to return an object. Before assigning the cover, check that the object's `name()` matches the recorded name because IDs can be reused.
+
+**Saves.** `temporary = true` excludes the object from saves. Recreate it after loading if needed. The default is `false` except for `gw_tactical_smart_cover`, where it is `true`. The creation method requires the flag even for that section.
+
+**Animation.** In the LTX section named after the **profile**, set the optional `attack_offset = X, Z, yaw` to the local displacement in metres and rotation in **degrees** at the end of the entry clip. The offset applies to clips containing `_attack_` except `_attack_in_`. Without this key, only `gw_tactical_tree_left` and `gw_tactical_tree_right` use built-in offsets.
+
+**Removal.** Clear the destinations and reservations your addon assigned. Call `alife():release(cover, true)` once for your own server object and discard the reference. Online removal is asynchronous. Wait for unregistration before reusing the vertex. During `server_object_on_register` and `server_object_on_unregister` the engine refuses creation and removal and logs an error. Defer both to a later update.
+
+`best_cover`, `safe_cover`, `find_best_cover` and `get_dest_smart_cover` return a snapshot of the `cover_point` when successful. `position()` also returns a copy. Query again to check the current state.
 
 ## Engine: model preview, ray, wheel, online radius
 

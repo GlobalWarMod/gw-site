@@ -11,6 +11,18 @@ The versioning policy and a list of changes that matter to an addon author. **Th
 
 See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeline/)", "[How-to and FAQ](../howto/)", "[Addons](../)".
 
+2026-12-29 — Added combat orders, nearby cover search and tree steps [Zone Tactics](../lua_api/).
+
+2026-12-29 — Added squad scheduling, cover pose and firing checks [Zone Tactics](../lua_api/).
+
+2026-12-29 — Added pair selection, GOAP actions and managed SmartCover lifetime [Zone Tactics](../lua_api/).
+
+2026-12-29 — Added combat position and SmartCover step reservations [`level.reserve_combat_position`](../lua_api/).
+
+2026-12-29 — Added combat position queries [`level.combat_positions`](../lua_api/).
+
+2026-12-29 — Added batched obstacle scanning for cover [`level.scan_cover_obstacles`](../lua_api/).
+
 2026-12-19 — Added the [native theme key catalog](../slots/#native-key-catalog), the [build compatibility table](../slots/#theme-compatibility), and [examples of targeted styling and restoring the base theme](../slots/#targeted-styling-and-returning-to-core).
 
 2026-12-19 — The new build adds theme support for [inventory, trade, upgrades, looting, and exchange](../slots/#styling-inventory-trade-and-looting) and for the [HUD, minimap, messages, capture bars, and enemy health bar](../slots/#styling-the-hud-minimap-and-messages). Themes style backgrounds, labels, and supported bars while respecting in-game colors and effects.
@@ -78,6 +90,10 @@ More: "[api_min: only for addons with code](../publishing/#api_min-only-for-addo
 
 Only what an addon author sees.
 
+- The optional nonpersistent data bus key `gw_zone_tactics/movers/<squad_id>` sets the share of fighters allowed to advance (0–100 percent). Zero pauses new bounds and preserves active routes. Erase the key on squad removal and unload.
+- Squad combat now supports additional fighters via `level.combat_orders` and movement flags in `level.choose_combat_pair`.
+- Added `alife():create_temporary_smart_cover` for [temporary smart covers](../lua_api/#temporary-smart-covers), the `temporary` flag and the `attack_offset` profile setting. Lua cover queries now return `cover_point` snapshots. The save format and plugin API and ABI are unchanged.
+- Added Lua methods `has_action` and `has_evaluator` for [checking IDs in an NPC planner](../lua_api/#checking-ids-in-an-npc-planner). An addon can check both slots before installing a scheme. `remove_action` finalizes the running action before removal and ignores missing IDs.
 - Added the live [`ui.background`](../slots/#shared-menu-background) slot for the shared background of the menu, pause screen and standard sections.
 - Added the [`ui.theme` slot](../slots/#gw_ui-interface-theme) and [UI kit themes](../lua_api/#ui-kit-themes) with presets for windows and controls.
 - `ui.theme` supports [control states and parts](../lua_api/#control-states-and-parts). List rows, combo entries and tiles can have individual style IDs. `ResetTextColor()` restores the themed button color.
