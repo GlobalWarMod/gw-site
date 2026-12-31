@@ -6612,3 +6612,19 @@ What matters:
 - **The log** is `utils.debug` with the prefix `[mode_panel]`: `panel my_mode_panel: built for my_mode`, `panel: typing into a field`.
 
 Working examples are "Base Building" (`gwd_base_building`) and the layout editor `gwd_level_editor` (`gwd_level_editor_panel.script`: tabs, input fields, a catalog with model pictures).
+
+## Directed routes on the game graph
+
+`game_graph():routes_from(source, targets, paths)` runs one synchronous Dijkstra search on the current game graph. Pass a **game** vertex ID, a dense Lua array of up to 65535 game vertex IDs and a boolean. Costs use directed edge weights. The search skips inaccessible vertices and ignores individual squad terrain masks, local obstacles and diplomacy.
+
+The returned table maps reachable destination IDs to costs, including zero for the source if requested. Invalid and unreachable IDs have no entry. An invalid or inaccessible source returns an empty table. With `paths=true`, follow `result.parents[v]` backwards to the source. Shared prefixes are stored once. Request costs alone with `false`. Batch destinations by source and invalidate cached results on reload or accessibility changes.
+
+```lua
+local result = game_graph():routes_from(origin, {destination}, true)
+if result[destination] then
+  local v = destination
+  while v ~= origin do
+    v = result.parents[v]
+  end
+end
+```

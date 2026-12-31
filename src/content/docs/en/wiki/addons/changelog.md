@@ -11,6 +11,8 @@ The versioning policy and a list of changes that matter to an addon author. **Th
 
 See also: "[Glossary](../glossary/)", "[How the game assembles addons](../pipeline/)", "[How-to and FAQ](../howto/)", "[Addons](../)".
 
+2026-12-30 — Added [game_graph():routes_from](../lua_api/) for directed batch routing.
+
 2026-12-29 — Added combat orders, nearby cover search and tree steps [Zone Tactics](../lua_api/).
 
 2026-12-29 — Added squad scheduling, cover pose and firing checks [Zone Tactics](../lua_api/).
