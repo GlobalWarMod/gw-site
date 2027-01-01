@@ -11,7 +11,7 @@ importedUpdated: 2026-11-18
 
 Версия описания: **Plugin API 0.1**. Правила совместимости версий — в "[Версии и совместимость](versioning/)".
 
-Заголовки лежат в `xray-16/src/xrAddonHost/include/gwp/`. Префикс `gwp_` / `Gwp` / `GWP_` означает GlobalWar Plugin.
+Заголовки лежат в `GlobalWar/addons/sdk/include/gwp/` (копия движковых `xray-16/src/xrAddonHost/include/gwp/`, едет с игрой). Префикс `gwp_` / `Gwp` / `GWP_` означает GlobalWar Plugin.
 
 | Заголовок | Что внутри | Для кого |
 |---|---|---|

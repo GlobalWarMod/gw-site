@@ -34,8 +34,11 @@ GlobalWar/addons/
   cmake/toolchains/zig.cmake
                           toolchain file: build for Linux and macOS
                           with the zig compiler
+  sdk/include/gwp/        the Plugin API headers (gwp_api.h, gwp.hpp):
+                          a copy of the engine's, ships with the game
   ci/build-all.ps1        build for all OSes and architectures on one
                           Windows machine
+  ci/sync-sdk.ps1         copies the Plugin API headers of the engine into sdk/
   ci/pack-bins.ps1        packs the built libraries of all addons into one zip
                           (-WithSymbols adds debug files)
   ci/split-debug.sh       CI: moves Linux / macOS debug information
@@ -70,7 +73,7 @@ GlobalWar/addons/
     bin/<ОС>/<арх>/       build result (not in git)
 ```
 
-The `GlobalWar/addons` folder is a git submodule of the `GlobalWar` repository: the repository is `git@gitlab.com:great-war/addons.git`, branch `master`. After cloning or `pull` on another machine, run `git submodule update --init addons` in `GlobalWar`. The built `bin/` folders are not in git: you have to build them yourself.
+The `GlobalWar/addons` folder is a git submodule of the `GlobalWar` repository: the repository is `git@gitlab.com:great-war/addons.git`, branch `master`. After cloning or `pull` on another machine, run `git submodule update --init addons` in `GlobalWar`. The built `bin/` folders are not in git: you have to build them yourself. The release and patch archives carry this folder to the player (the plugin sources, `cmake/`, `shared/` and the `sdk/` headers), so an addon builds without the engine repository as well.
 
 The super-build checks the folders on every build. A new addon with `addon.ltx` and `CMakeLists.txt` is picked up without restarting CMake by hand.
 
@@ -84,7 +87,7 @@ The super-build checks the folders on every build. A new addon with `addon.ltx` 
 
 Addons without a plugin (only configs, textures, scripts) can be in the same folder: without its own `CMakeLists.txt` the build simply skips them.
 
-The Plugin API headers are in the engine: `xray-16/src/xrAddonHost/include/gwp/`. In a C++ plugin, include `#include <gwp/gwp.hpp>`: this is the C interface `gwp_api.h` plus C++ helpers — the base class `gwp::Plugin`, `gwp::Logger`, `gwp::EventView`, `gwp::BinaryWriter` / `gwp::BinaryReader`. `gw_add_plugin` adds the path to the headers.
+The Plugin API headers are in `sdk/include/gwp/` (`gwp_api.h`, `gwp.hpp`): a copy of `xray-16/src/xrAddonHost/include/gwp/`. It ships with the game together with the addon sources, so an addon builds without an engine checkout. The engine stays the source of truth; `ci/sync-sdk.ps1` updates the copy. In a C++ plugin, include `#include <gwp/gwp.hpp>`: this is the C interface `gwp_api.h` plus C++ helpers — the base class `gwp::Plugin`, `gwp::Logger`, `gwp::EventView`, `gwp::BinaryWriter` / `gwp::BinaryReader`. `gw_add_plugin` adds the path to the headers.
 
 ## The gw_add_plugin function
 
@@ -346,7 +349,7 @@ powershell -ExecutionPolicy Bypass -File ci\build-all.ps1 ^
 
 - Windows targets are built by MSVC through the Visual Studio 2022 generator (`windows-x86` needs the MSVC x86 tools). The script takes CMake and Ninja from `PATH`, otherwise from Visual Studio 2022 (the "C++ CMake tools for Windows" component).
 - zig is taken from `-Zig`, then from `PATH`; if it is missing, the script downloads zig 0.15.2 into `.zig\` and checks the SHA-256 of the archive.
-- `-SdkInclude <folder>` — where `gwp\gwp_api.h` is, if the `xray-16` repository is not next to it. `-BuildDir` — your own build directory, by default `build\ci\<target>\` (not in git).
+- `-SdkInclude <folder>` — where `gwp\gwp_api.h` is. By default the build takes the headers of the bundle (`sdk\include`); a custom path is for building against another revision of the Plugin API. `-BuildDir` — your own build directory, by default `build\ci\<target>\` (not in git).
 - Everything is built in `Release` with debug information. On Linux and macOS it stays inside the library: only the CI moves it into separate files (`ci/split-debug.sh`).
 - A failure of one target does not stop the others: at the end the script prints `Failed: <targets>` and exits with code 1.
 
@@ -391,7 +394,7 @@ Regular pushes, merge requests and other tags do not start the CI.
 | `build:zig` | the `saas-linux-small-amd64` runner, the `ubuntu:24.04` image, five parallel jobs | zig: `linux/x64`, `linux/x86`, `linux/arm64`, `macos/arm64`, `macos/x64`; then `ci/split-debug.sh` moves debug information into `.so.debug` / `.dylib.dSYM` |
 | `package` | the `alpine:3.20` image | `ci/package.sh`: one archive from the libraries of all jobs |
 
-The CI takes the Plugin API headers from the engine repository: the variables `XRAY_REPO` (by default `https://github.com/ChugunovRoman/xray-16.git`) and `XRAY_REF` (by default the `globalwar` branch); only the `src/xrAddonHost/include` folder is downloaded. To build plugins for another engine branch, set `XRAY_REF` on a manual run: a branch, a tag or a full commit hash will do.
+The CI takes the Plugin API headers from the engine repository: the variables `XRAY_REPO` (by default `https://github.com/ChugunovRoman/xray-16.git`) and `XRAY_REF` (by default the `globalwar` branch); only the `src/xrAddonHost/include` folder is downloaded. To build plugins for another engine branch, set `XRAY_REF` on a manual run: a branch, a tag or a full commit hash will do. The CI does not use the headers copy in `GlobalWar/addons/sdk/include/gwp`: it is for building from the game archive; `ci/sync-sdk.ps1` updates it (see "Build from the console").
 
 The archive is an artifact of the `package` job (kept for a year; artifacts of the build jobs are kept for a week):
 
@@ -445,7 +448,7 @@ The super-build CMake options (`-D<option>=<value>` when configuring the build d
 | `GW_PLUGINS_BUILD_EXAMPLES` | `ON` | also build the samples from `examples/` |
 | `GW_PLUGINS_RELEASE_DEBUG_INFO` | `ON` | debug information in `Release` too, like the engine: with MSVC — `.pdb` (`/DEBUG` together with `/OPT:REF /OPT:ICF`, so as not to lose removal of unused code), with clang, gcc and zig — `-g`. `OFF` — Release without symbols |
 | `GW_PLUGINS_COMPILER_CACHE` | `OFF` | the `sccache` / `ccache` compile cache, see "[Compile cache](#compile-cache)" |
-| `GWP_SDK_INCLUDE_DIR` | `xray-16/src/xrAddonHost/include` next to `GlobalWar` | the folder that contains `gwp/gwp_api.h` |
+| `GWP_SDK_INCLUDE_DIR` | `sdk/include` (in `addons/`) | the folder that contains `gwp/gwp_api.h` |
 
 ## Compile cache
 

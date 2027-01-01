@@ -34,8 +34,11 @@ GlobalWar/addons/
   cmake/toolchains/zig.cmake
                           toolchain-файл: сборка под Linux и macOS
                           компилятором zig
+  sdk/include/gwp/        заголовки Plugin API (gwp_api.h, gwp.hpp):
+                          копия из движка, едет с игрой
   ci/build-all.ps1        сборка под все ОС и архитектуры на одной
                           Windows-машине
+  ci/sync-sdk.ps1         копирует заголовки Plugin API из движка в sdk/
   ci/pack-bins.ps1        упаковывает собранные библиотеки всех аддонов в один zip
                           (-WithSymbols добавляет отладочные файлы)
   ci/split-debug.sh       CI: выносит отладочную информацию Linux / macOS
@@ -70,7 +73,7 @@ GlobalWar/addons/
     bin/<ОС>/<арх>/       результат сборки (не в git)
 ```
 
-Папка `GlobalWar/addons` — git-сабмодуль репозитория `GlobalWar`: репозиторий `git@gitlab.com:great-war/addons.git`, ветка `master`. После клонирования или `pull` на другой машине выполните в `GlobalWar` команду `git submodule update --init addons`. Собранные `bin/` в git не входят: их нужно собрать самому.
+Папка `GlobalWar/addons` — git-сабмодуль репозитория `GlobalWar`: репозиторий `git@gitlab.com:great-war/addons.git`, ветка `master`. После клонирования или `pull` на другой машине выполните в `GlobalWar` команду `git submodule update --init addons`. Собранные `bin/` в git не входят: их нужно собрать самому. Архив релиза и патча несёт эту папку игроку (исходники плагинов, `cmake/`, `shared/` и заголовки `sdk/`), так что аддон собирается и без репозитория движка.
 
 Суперсборка проверяет папки при каждой сборке. Новый аддон с `addon.ltx` и `CMakeLists.txt` подхватится без ручного перезапуска CMake.
 
@@ -84,7 +87,7 @@ GlobalWar/addons/
 
 Аддоны без плагина (только конфиги, текстуры, скрипты) могут лежать в той же папке: без своего `CMakeLists.txt` сборка их просто пропускает.
 
-Заголовки Plugin API лежат в движке: `xray-16/src/xrAddonHost/include/gwp/`. В C++-плагине подключайте `#include <gwp/gwp.hpp>`: это C-интерфейс `gwp_api.h` плюс C++-помощники — базовый класс `gwp::Plugin`, `gwp::Logger`, `gwp::EventView`, `gwp::BinaryWriter` / `gwp::BinaryReader`. Путь к заголовкам добавляет `gw_add_plugin`.
+Заголовки Plugin API лежат в `sdk/include/gwp/` (`gwp_api.h`, `gwp.hpp`): это копия `xray-16/src/xrAddonHost/include/gwp/`, она едет с игрой вместе с исходниками аддонов, поэтому аддон собирается без клона движка. Источник истины — движок, копию обновляет `ci/sync-sdk.ps1`. В C++-плагине подключайте `#include <gwp/gwp.hpp>`: это C-интерфейс `gwp_api.h` плюс C++-помощники — базовый класс `gwp::Plugin`, `gwp::Logger`, `gwp::EventView`, `gwp::BinaryWriter` / `gwp::BinaryReader`. Путь к заголовкам добавляет `gw_add_plugin`.
 
 ## Функция gw_add_plugin
 
@@ -346,7 +349,7 @@ powershell -ExecutionPolicy Bypass -File ci\build-all.ps1 ^
 
 - Windows-цели собираются MSVC через генератор Visual Studio 2022 (для `windows-x86` нужны x86-инструменты MSVC). CMake и Ninja скрипт берёт из `PATH`, иначе из Visual Studio 2022 (компонент "C++ CMake tools for Windows").
 - zig берётся из `-Zig`, затем из `PATH`; если его нет, скрипт скачивает zig 0.15.2 в `.zig\` и проверяет SHA-256 архива.
-- `-SdkInclude <папка>` — где лежит `gwp\gwp_api.h`, если репозиторий `xray-16` не лежит рядом. `-BuildDir` — свой каталог сборки, по умолчанию `build\ci\<цель>\` (не в git).
+- `-SdkInclude <папка>` — где лежит `gwp\gwp_api.h`. По умолчанию сборка берёт заголовки из комплекта (`sdk\include`); свой путь нужен, чтобы собрать под другую ревизию Plugin API. `-BuildDir` — свой каталог сборки, по умолчанию `build\ci\<цель>\` (не в git).
 - Всё собирается в `Release` с отладочной информацией. У Linux и macOS она остаётся внутри библиотеки: в отдельные файлы её выносит только CI (`ci/split-debug.sh`).
 - Ошибка одной цели не останавливает остальные: в конце скрипт пишет `Failed: <цели>` и завершается с кодом 1.
 
@@ -391,7 +394,7 @@ cmake --build build/plugins/linux-arm64
 | `build:zig` | раннер `saas-linux-small-amd64`, образ `ubuntu:24.04`, пять параллельных задач | zig: `linux/x64`, `linux/x86`, `linux/arm64`, `macos/arm64`, `macos/x64`; затем `ci/split-debug.sh` выносит отладочную информацию в `.so.debug` / `.dylib.dSYM` |
 | `package` | образ `alpine:3.20` | `ci/package.sh`: один архив из библиотек всех задач |
 
-Заголовки Plugin API CI берёт из репозитория движка: переменные `XRAY_REPO` (по умолчанию `https://github.com/ChugunovRoman/xray-16.git`) и `XRAY_REF` (по умолчанию ветка `globalwar`); скачивается только папка `src/xrAddonHost/include`. Чтобы собрать плагины под другую ветку движка, задайте `XRAY_REF` при ручном запуске: подойдёт ветка, тег или полный хеш коммита.
+Заголовки Plugin API CI берёт из репозитория движка: переменные `XRAY_REPO` (по умолчанию `https://github.com/ChugunovRoman/xray-16.git`) и `XRAY_REF` (по умолчанию ветка `globalwar`); скачивается только папка `src/xrAddonHost/include`. Чтобы собрать плагины под другую ветку движка, задайте `XRAY_REF` при ручном запуске: подойдёт ветка, тег или полный хеш коммита. Копию заголовков в `GlobalWar/addons/sdk/include/gwp` CI не использует: она для сборки из архива игры, её обновляет `ci/sync-sdk.ps1` (см. "Сборка из консоли").
 
 Архив — артефакт задачи `package` (хранится год, артефакты задач сборки — неделю):
 
@@ -444,7 +447,7 @@ dist/
 | `GW_PLUGINS_BUILD_EXAMPLES` | `ON` | собирать и образцы из `examples/` |
 | `GW_PLUGINS_RELEASE_DEBUG_INFO` | `ON` | отладочная информация и в `Release`, как у движка: у MSVC — `.pdb` (`/DEBUG` вместе с `/OPT:REF /OPT:ICF`, чтобы не терять удаление неиспользуемого кода), у clang, gcc и zig — `-g`. `OFF` — Release без символов |
 | `GW_PLUGINS_COMPILER_CACHE` | `OFF` | кэш компиляции `sccache` / `ccache`, см. "[Кэш компиляции](#кэш-компиляции)" |
-| `GWP_SDK_INCLUDE_DIR` | `xray-16/src/xrAddonHost/include` рядом с `GlobalWar` | папка, в которой лежит `gwp/gwp_api.h` |
+| `GWP_SDK_INCLUDE_DIR` | `sdk/include` (в `addons/`) | папка, в которой лежит `gwp/gwp_api.h` |
 
 ## Кэш компиляции
 

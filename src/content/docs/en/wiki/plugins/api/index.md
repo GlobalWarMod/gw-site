@@ -11,7 +11,7 @@ A reference for the C interface a plugin uses to talk to the engine, and for the
 
 The version of the description: **Plugin API 0.1**. The version compatibility rules are in "[Versions and compatibility](versioning/)".
 
-The headers are in `xray-16/src/xrAddonHost/include/gwp/`. The prefix `gwp_` / `Gwp` / `GWP_` stands for GlobalWar Plugin.
+The headers are in `GlobalWar/addons/sdk/include/gwp/` (a copy of the engine's `xray-16/src/xrAddonHost/include/gwp/`, ships with the game). The prefix `gwp_` / `Gwp` / `GWP_` stands for GlobalWar Plugin.
 
 | Header | What is inside | Who it is for |
 |---|---|---|
