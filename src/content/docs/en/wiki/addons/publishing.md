@@ -44,6 +44,8 @@ my_weapons\                  working folder = a clone of the repository
                              by the player's launcher, not by the author
   .gw_addon.json             not in the package: a marker the launcher
                              writes into every folder it installs
+  AGENTS.md                  not in the package: the addon development rules
+                             (for agents and people)
   catalog\                   not in the package, but checked:
                              catalog.ltx, description*.md, icon.webp,
                              screenshots\
